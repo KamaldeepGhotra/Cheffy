@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import InventoryPage from './pages/InventoryPage.jsx'
-import RecipeSearchPage from './pages/RecipeSearchPage.jsx'
+import RecipesPage from './pages/RecipesPage.jsx'
 import GroceryListPage from './pages/GroceryListPage.jsx'
 import MealPlanPage from './pages/MealPlanPage.jsx'
 import { MEMBERS, getMe, setMe } from './me.js'
 import { startOfWeek } from './week.js'
 
 const TABS = {
-  recipes: RecipeSearchPage,
+  recipes: RecipesPage,
   inventory: InventoryPage,
   grocery: GroceryListPage,
   'meal plan': MealPlanPage,

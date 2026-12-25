@@ -4,7 +4,8 @@ import {
   cookMealPlanEntry,
   deleteMealPlanEntry,
   getMealPlan,
-  listRecipes,
+  getRecipeHome,
+  searchRecipes,
   uncookMealPlanEntry,
   updateMealPlanEntry,
 } from '../api.js'
@@ -51,7 +52,9 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
   const [entries, setEntries] = useState(null)
   const [loadError, setLoadError] = useState(null)
   const [actionError, setActionError] = useState(null)
-  const [recipes, setRecipes] = useState([])
+  const [mine, setMine] = useState([])
+  // Answers to the last recipe search in the add form, null while the box is empty.
+  const [found, setFound] = useState(null)
   const [adding, setAdding] = useState(null)
   const [savingAdd, setSavingAdd] = useState(false)
   const [selectedId, setSelectedId] = useState(null)
@@ -76,8 +79,30 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
   }
 
   useEffect(() => {
-    listRecipes(HOUSEHOLD_ID).then(setRecipes).catch(() => setRecipes([]))
+    getRecipeHome(HOUSEHOLD_ID).then((home) => setMine(home.mine)).catch(() => setMine([]))
   }, [])
+
+  const query = adding?.query.trim() ?? ''
+  useEffect(() => {
+    setFound(null)
+    if (!query) return undefined
+    let cancelled = false
+    const timer = setTimeout(() => {
+      searchRecipes({ householdId: HOUSEHOLD_ID, q: query })
+        .then(({ results }) => {
+          if (cancelled) return
+          setFound(results)
+          chooseFrom(results)
+        })
+        .catch((err) => {
+          if (!cancelled) setActionError(err.message)
+        })
+    }, 250)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [query])
 
   useEffect(() => {
     setEntries(null)
@@ -157,19 +182,40 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
     }
   }
 
+  // Without a search, offer what is most likely: this week's planned recipes and your own.
+  const suggested = [
+    ...planned.filter((e) => !e.cooked_at).map((e) => ({ id: e.recipe_id, name: e.recipe_name, servings: e.servings })),
+    ...mine,
+  ].filter((recipe, index, all) => all.findIndex((r) => r.id === recipe.id) === index)
+  const choices = found ?? (query ? [] : suggested)
+
   // Moving a planned meal keeps the portions already chosen for it.
-  function defaultServings(recipeId) {
-    const recipe = recipes.find((r) => r.id === Number(recipeId))
-    return plannedMatch(recipeId)?.servings ?? recipe?.servings ?? 1
+  function defaultServings(recipe) {
+    return (recipe && plannedMatch(recipe.id)?.servings) ?? recipe?.servings ?? 1
+  }
+
+  function chooseFrom(recipes) {
+    setAdding((prev) => prev && { ...prev, recipeId: recipes[0]?.id ?? '', servings: defaultServings(recipes[0]) })
   }
 
   function startAdding(day) {
-    const recipeId = recipes[0]?.id ?? ''
-    setAdding({ day, recipeId, assignedTo: getMe() ?? MEMBERS[0], servings: defaultServings(recipeId) })
+    setAdding({
+      day,
+      query: '',
+      recipeId: suggested[0]?.id ?? '',
+      assignedTo: getMe() ?? MEMBERS[0],
+      servings: defaultServings(suggested[0]),
+    })
+  }
+
+  function changeQuery(text) {
+    setAdding({ ...adding, query: text })
+    if (!text.trim()) chooseFrom(suggested)
   }
 
   function pickRecipe(recipeId) {
-    setAdding({ ...adding, recipeId, servings: defaultServings(recipeId) })
+    const recipe = choices.find((r) => r.id === Number(recipeId))
+    setAdding({ ...adding, recipeId, servings: defaultServings(recipe) })
   }
 
   // A recipe sitting in the tray is already an entry for this week. Adding it again would
@@ -245,9 +291,7 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
         )}
         {entries && planned.length === 0 && (
           <p className="empty">
-            {recipes.length === 0
-              ? 'No recipes yet. Search for one on the Recipes tab first.'
-              : 'Nothing planned yet. Pick some on the Recipes tab.'}
+            Nothing planned yet. Pick some on the Recipes tab.
           </p>
         )}
         {planned.length > 0 && (
@@ -287,7 +331,7 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
               {selected ? (
                 <button type="button" className="btn btn-primary" onClick={() => schedule(day)}>Schedule here</button>
               ) : (
-                <button type="button" className="chip" onClick={() => startAdding(day)} disabled={recipes.length === 0 || entries === null}>+ add</button>
+                <button type="button" className="chip" onClick={() => startAdding(day)} disabled={entries === null}>+ add</button>
               )}
             </header>
             {dayEntries.length > 0 && (
@@ -315,14 +359,30 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
             )}
             {adding?.day === day && (
               <form className="add-entry" onSubmit={submitAdd}>
-                <select value={adding.recipeId} onChange={(e) => pickRecipe(e.target.value)}>
-                  {recipes.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                <input
+                  type="search"
+                  className="add-search"
+                  placeholder="Search recipes"
+                  aria-label="Search recipes"
+                  value={adding.query}
+                  onChange={(e) => changeQuery(e.target.value)}
+                />
+                <select
+                  value={adding.recipeId}
+                  onChange={(e) => pickRecipe(e.target.value)}
+                  disabled={choices.length === 0}
+                  aria-label="Recipe"
+                >
+                  {choices.length === 0 && (
+                    <option value="">{!query ? 'Search for a recipe' : found ? 'No recipes found' : 'Searching…'}</option>
+                  )}
+                  {choices.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                 </select>
                 <select value={adding.assignedTo} onChange={(e) => setAdding({ ...adding, assignedTo: e.target.value })}>
                   {MEMBERS.map((m) => <option key={m} value={m}>{m}</option>)}
                 </select>
                 <input type="number" min="1" value={adding.servings} onChange={(e) => setAdding({ ...adding, servings: e.target.value })} aria-label="Servings" />
-                <button className="btn btn-primary" type="submit" disabled={savingAdd}>
+                <button className="btn btn-primary" type="submit" disabled={savingAdd || choices.length === 0}>
                   {savingAdd ? 'Adding…' : plannedMatch(adding.recipeId) ? 'Move it here' : 'Add'}
                 </button>
                 <button type="button" className="btn" onClick={() => setAdding(null)}>Cancel</button>

@@ -14,6 +14,12 @@ function lineKey(line) {
   return `${line.ingredient_id}-${line.unit}`
 }
 
+// A lemon can stand in for lemon juice, so say what it is when the names differ.
+function stockText(stock, ingredientName) {
+  const amount = `${formatQuantity(stock.quantity)} ${stock.unit}`
+  return stock.name === ingredientName ? amount : `${amount} ${stock.name}`
+}
+
 function GroceryRow({ line, checked, busy, onBuy }) {
   return (
     <li className="row grocery-row">
@@ -30,12 +36,14 @@ function GroceryRow({ line, checked, busy, onBuy }) {
           {line.recipes.length > 0 && <span className="muted grocery-for">for {line.recipes.join(', ')}</span>}
           {!checked && line.also_have.length > 0 && (
             <span className="grocery-note">
-              you have {line.also_have.map((s) => `${formatQuantity(s.quantity)} ${s.unit}`).join(', ')}
+              you have {line.also_have.map((s) => stockText(s, line.ingredient_name)).join(', ')}
             </span>
           )}
         </span>
       </button>
-      <span className="muted grocery-qty">{formatQuantity(line.needed)} {line.unit}</span>
+      {line.needed !== null && (
+        <span className="muted grocery-qty">{formatQuantity(line.needed)} {line.unit}</span>
+      )}
     </li>
   )
 }
@@ -48,6 +56,7 @@ export default function GroceryListPage({ weekStart, onWeekChange }) {
   const [busyKeys, setBusyKeys] = useState(() => new Set())
   const [buyingAll, setBuyingAll] = useState(false)
   const [showHave, setShowHave] = useState(false)
+  const [showCheck, setShowCheck] = useState(false)
 
   const weekKey = toISODate(weekStart)
   // The week on screen now. A slow answer for a week already left must not land on this one.
@@ -75,23 +84,29 @@ export default function GroceryListPage({ weekStart, onWeekChange }) {
   }, [weekKey])
 
   // Move the line across immediately; a failure puts it back, so a slow network still feels responsive.
-  async function buy(line) {
+  async function buy(line, group = 'need') {
     setActionError(null)
     setBusyKeys((prev) => new Set(prev).add(lineKey(line)))
     setList((prev) => ({
-      need: prev.need.filter((l) => lineKey(l) !== lineKey(line)),
+      ...prev,
+      [group]: prev[group].filter((l) => lineKey(l) !== lineKey(line)),
       have: [...prev.have, line],
     }))
     try {
       await addInventoryItem({
         householdId: HOUSEHOLD_ID,
         ingredientName: line.ingredient_name,
-        quantity: line.needed,
-        unit: line.unit,
+        // "Parsley to serve" has no amount, so one of it goes into the kitchen.
+        quantity: line.needed ?? 1,
+        unit: line.unit ?? 'each',
       })
     } catch (err) {
-      setList((prev) => ({ need: [line, ...prev.need], have: prev.have.filter((l) => lineKey(l) !== lineKey(line)) }))
-      setActionError({ message: err.message, retry: () => buy(line) })
+      setList((prev) => ({
+        ...prev,
+        [group]: [line, ...prev[group]],
+        have: prev.have.filter((l) => lineKey(l) !== lineKey(line)),
+      }))
+      setActionError({ message: err.message, retry: () => buy(line, group) })
     } finally {
       setBusyKeys((prev) => new Set([...prev].filter((key) => key !== lineKey(line))))
     }
@@ -135,7 +150,7 @@ export default function GroceryListPage({ weekStart, onWeekChange }) {
         </ul>
       )}
 
-      {list && list.need.length === 0 && list.have.length === 0 && (
+      {list && list.need.length === 0 && list.have.length === 0 && list.check.length === 0 && (
         <p className="empty">Nothing to buy for this week. Plan some meals on the Recipes tab.</p>
       )}
 
@@ -166,8 +181,38 @@ export default function GroceryListPage({ weekStart, onWeekChange }) {
         </>
       )}
 
-      {list && list.need.length === 0 && list.have.length > 0 && (
+      {list && list.need.length === 0 && (list.have.length > 0 || list.check.length > 0) && (
         <p className="empty">You have everything for these meals.</p>
+      )}
+
+      {list && list.check.length > 0 && (
+        <>
+          <div className="section-head">
+            <h3>Check you have ({list.check.length})</h3>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              aria-expanded={showCheck}
+              onClick={() => setShowCheck(!showCheck)}
+            >
+              {showCheck ? 'Hide' : 'Show'}
+            </button>
+          </div>
+          <p className="muted">Basics like salt and oil that aren't in your inventory.</p>
+          {showCheck && (
+            <ul>
+              {list.check.map((line) => (
+                <GroceryRow
+                  key={lineKey(line)}
+                  line={line}
+                  checked={false}
+                  busy={busyKeys.has(lineKey(line)) || buyingAll}
+                  onBuy={() => buy(line, 'check')}
+                />
+              ))}
+            </ul>
+          )}
+        </>
       )}
 
       {list && list.have.length > 0 && (

@@ -3,9 +3,12 @@ import {
   addInventoryItem,
   cookMealPlanEntry,
   deleteInventoryItem,
+  deleteRecipe,
+  getRecipe,
+  getRecipeHome,
   getWeekGroceryList,
   listInventory,
-  searchRecipeCandidates,
+  searchRecipes,
   uncookMealPlanEntry,
   updateInventoryItem,
   updateMealPlanEntry,
@@ -71,7 +74,7 @@ describe('request helper', () => {
   it("throws the server's detail message on a non-2xx response", async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respond(502, { detail: 'Recipe service unavailable, try again' }, 'Bad Gateway')))
 
-    await expect(searchRecipeCandidates({ householdId: 'roommates', query: 'pad thai' })).rejects.toThrow('Recipe service unavailable, try again')
+    await expect(searchRecipes({ householdId: 'roommates', q: 'pad thai' })).rejects.toThrow('Recipe service unavailable, try again')
   })
 
   it('falls back to the status text when the error body is not JSON', async () => {
@@ -90,7 +93,7 @@ describe('request helper', () => {
     const validationError = { detail: [{ loc: ['body', 'servings'], msg: 'field required' }] }
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respond(422, validationError, 'Unprocessable Entity')))
 
-    await expect(searchRecipeCandidates({ householdId: 'roommates', query: '' })).rejects.toThrow('Unprocessable Entity')
+    await expect(searchRecipes({ householdId: 'roommates', q: '' })).rejects.toThrow('Unprocessable Entity')
   })
 
   it('sends only the given meal plan fields on PATCH, keeping an explicit null', async () => {
@@ -138,5 +141,35 @@ describe('weekly loop endpoints', () => {
     expect(url).toMatch(/\/inventory\/3$/)
     expect(init.method).toBe('PATCH')
     expect(JSON.parse(init.body)).toEqual({ quantity: 2, unit: 'lb' })
+  })
+})
+
+describe('recipe library endpoints', () => {
+  function stub() {
+    const fetchMock = vi.fn().mockResolvedValue(respond(200, {}))
+    vi.stubGlobal('fetch', fetchMock)
+    return () => fetchMock.mock.calls.map(([url, init]) => [url.replace(/^.*8000/, ''), init?.method])
+  }
+
+  it('sends only the filters that are on', async () => {
+    const calls = stub()
+    await searchRecipes({ householdId: 'h', q: 'rice & peas' })
+    await searchRecipes({ householdId: 'h', q: '', maxMinutes: 30, nutrition: ['high_protein', 'lower_calorie'], kind: 'meal', page: 2 })
+    expect(calls().map(([path]) => path)).toEqual([
+      '/recipes?household_id=h&q=rice+%26+peas&page=1',
+      '/recipes?household_id=h&q=&page=2&max_minutes=30&kind=meal&nutrition=high_protein&nutrition=lower_calorie',
+    ])
+  })
+
+  it('reads and deletes for one household', async () => {
+    const calls = stub()
+    await getRecipeHome('h')
+    await getRecipe('h', 7)
+    await deleteRecipe('h', 7)
+    expect(calls()).toEqual([
+      ['/recipes/home?household_id=h', undefined],
+      ['/recipes/7?household_id=h', undefined],
+      ['/recipes/7?household_id=h', 'DELETE'],
+    ])
   })
 })

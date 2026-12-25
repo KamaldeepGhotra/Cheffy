@@ -10,6 +10,18 @@
 
 **Spec:** [docs/superpowers/specs/2026-12-25-recipe-library-design.md](../specs/2026-12-25-recipe-library-design.md)
 
+## Progress
+
+Tasks 1 to 7 are done. Next is Task 8. Before running this branch on an existing `cheffy.db`, do Task 10 step 1.
+
+Changes made while building:
+- `foods.csv` (hand-checked foods) replaces `corrections.csv`: automatic USDA matching was too often wrong.
+- Servings: always "about 4" when not stated. Estimating from calories was worse (off by 2.4 on average, against 1.8).
+- Recipes without stated servings show no nutrition, since a per-serving number would be a guess.
+- With the 90% rule, about 250 of 3,078 recipes have nutrition (168 of them meals), so those filters return few results.
+- Deleting a recipe is refused while any meal plan entry uses it, including past and cooked ones.
+- Task 7 had one quick browser pass at 390 px. Task 10 still needs the full walk. One 404 in the browser console is unexplained, possibly the missing favicon.
+
 ## Global Constraints
 
 - Limits: 200 MB server memory, 3 MB library file, 60 KB compressed JavaScript, 200 ms for the Recipes tab. The only new server dependency is Alembic. No new frontend packages.
@@ -52,9 +64,9 @@
 
 **Interfaces:** Produces on `Recipe`: `household_id: str | None`, `source_name`, `source_url`, `kind: str = "meal"`, `minutes: int | None`, `servings_estimated: bool = False`, `hidden: bool = False`, `copied_from_id: int | None`, `library_key: str | None` (unique). On `RecipeIngredient`: `raw_text`, `position: int = 0`, nullable `quantity` and `unit`.
 
-- [ ] **Step 1:** Tests: `test_upgrade_from_empty_matches_models` (`upgrade head`, then `alembic check`); `test_existing_database_keeps_its_data` (create the `0001` schema, insert a recipe, a plan entry and stock, `stamp 0001`, `upgrade head`; all remain and the recipe has `household_id == "roommates"`).
-- [ ] **Step 2:** Run. Expected: FAIL. Add `alembic==1.13.3`, write both migrations with `render_as_batch=True`, and remove `create_all` from startup. `raw_text` for existing rows is built from amount, unit and name. Run. Expected: PASS.
-- [ ] **Step 3:** `render.yaml` start command becomes `alembic upgrade head && python -m app.library load && uvicorn ...` (the loader arrives in Task 5). Commit: `Put the schema under Alembic and add recipe library columns`.
+- [x] **Step 1:** Tests: `test_upgrade_from_empty_matches_models` (`upgrade head`, then `alembic check`); `test_existing_database_keeps_its_data` (create the `0001` schema, insert a recipe, a plan entry and stock, `stamp 0001`, `upgrade head`; all remain and the recipe has `household_id == "roommates"`).
+- [x] **Step 2:** Run. Expected: FAIL. Add `alembic==1.13.3`, write both migrations with `render_as_batch=True`, and remove `create_all` from startup. `raw_text` for existing rows is built from amount, unit and name. Run. Expected: PASS.
+- [x] **Step 3:** `render.yaml` start command becomes `alembic upgrade head && python -m app.library load && uvicorn ...` (the loader arrives in Task 5). Commit: `Put the schema under Alembic and add recipe library columns`.
 
 ### Task 2: One matching rule and one stock allocation
 
@@ -67,10 +79,10 @@
 - `allocate(rows: list[InventoryItem], needs: list[Need]) -> list[Allocation]`. `Need(name, quantity | None, unit | None)`; `Allocation(need, taken: list[tuple[InventoryItem, float]], short: float, unconvertible: list[InventoryItem])`. It changes nothing.
 - `GroceryListResponse.check: list[GroceryLine]`; `GroceryLine.needed` and `unit` may be null.
 
-- [ ] **Step 1:** Table test for `satisfies`. True: chicken/chicken breast in both directions, cilantro/fresh coriander leaves, scallion/green onion, onion/red onion, basmati rice/rice, boneless chicken breast/chicken breast. False: chicken/chicken stock, tomato/tomato sauce, onion/green onion, potato/sweet potato, butter/peanut butter, milk/coconut milk, black pepper/bell pepper, chicken thigh/chicken breast.
-- [ ] **Step 2:** `allocate` tests: exact matches are served before family matches; 500 g of chicken breast against 400 g "chicken breast" and 400 g "chicken" leaves the second 300 g short; a need without an amount takes nothing; input rows are unchanged.
-- [ ] **Step 3:** Router tests: staples not in stock go to `check`, not `need`; a line without an amount appears without a number; cooking skips it; `test_ranking_groceries_and_cooking_agree` runs one recipe through all three.
-- [ ] **Step 4:** Run. Expected: FAIL. Implement, moving the grocery and cooking arithmetic into `allocate`. Every loop-fix test must still pass unchanged. Commit: `Match and allocate ingredients with one shared rule`.
+- [x] **Step 1:** Table test for `satisfies`. True: chicken/chicken breast in both directions, cilantro/fresh coriander leaves, scallion/green onion, onion/red onion, basmati rice/rice, boneless chicken breast/chicken breast. False: chicken/chicken stock, tomato/tomato sauce, onion/green onion, potato/sweet potato, butter/peanut butter, milk/coconut milk, black pepper/bell pepper, chicken thigh/chicken breast.
+- [x] **Step 2:** `allocate` tests: exact matches are served before family matches; 500 g of chicken breast against 400 g "chicken breast" and 400 g "chicken" leaves the second 300 g short; a need without an amount takes nothing; input rows are unchanged.
+- [x] **Step 3:** Router tests: staples not in stock go to `check`, not `need`; a line without an amount appears without a number; cooking skips it; `test_ranking_groceries_and_cooking_agree` runs one recipe through all three.
+- [x] **Step 4:** Run. Expected: FAIL. Implement, moving the grocery and cooking arithmetic into `allocate`. Every loop-fix test must still pass unchanged. Commit: `Match and allocate ingredients with one shared rule`.
 
 ### Task 3: Build the library, part one
 
@@ -78,9 +90,9 @@
 
 **Interfaces:** Produces `read_wikibooks(path)`, `read_public_domain(folder)`, `parse_line(text) -> Line(raw, name, quantity, unit)`, `is_usable(recipe) -> bool`, `drop_duplicates(recipes)`, `kind_of(recipe) -> "meal" | "side" | "bread" | "dessert" | "drink"`, all over one `RawRecipe` dataclass.
 
-- [ ] **Step 1:** Tests over the fixture: each source reads title, servings, time, lines, steps and link; the 80% rule at its boundary; duplicates across sources; categories to kinds; an excluded title is dropped. "8 oz (225 g) plain flour" becomes 225 g flour, "6–8" servings becomes 6, "1 h 30 min" becomes 90.
-- [ ] **Step 2:** Run. Expected: FAIL. Implement. `sources.py` downloads by fixed revision and stops on a checksum mismatch. Run. Expected: PASS.
-- [ ] **Step 3:** Run the build on the full data. Expected: 2,700 to 3,300 usable recipes. Read 40 random ones by hand and fix what is systematically wrong. Commit: `Build a clean recipe set from open sources`.
+- [x] **Step 1:** Tests over the fixture: each source reads title, servings, time, lines, steps and link; the 80% rule at its boundary; duplicates across sources; categories to kinds; an excluded title is dropped. "8 oz (225 g) plain flour" becomes 225 g flour, "6–8" servings becomes 6, "1 h 30 min" becomes 90.
+- [x] **Step 2:** Run. Expected: FAIL. Implement. `sources.py` downloads by fixed revision and stops on a checksum mismatch. Run. Expected: PASS.
+- [x] **Step 3:** Run the build on the full data. Expected: 2,700 to 3,300 usable recipes. Read 40 random ones by hand and fix what is systematically wrong. Commit: `Build a clean recipe set from open sources`.
 
 ### Task 4: Nutrition and servings
 
@@ -88,9 +100,9 @@
 
 **Interfaces:** Produces `grams(line) -> float | None`, `nutrition(recipe) -> Nutrition | None` for the whole recipe, `estimate_servings(recipe) -> tuple[int, bool]`.
 
-- [ ] **Step 1:** Tests: 1 lb is 453.6 g; 1 cup flour and 2 eggs use USDA portion weights; 89% weighed gives None and 90% gives numbers; staples do not count toward the 90%; "water" is corrected; stated servings are kept with `False`; unknown nutrition gives `(4, True)`.
-- [ ] **Step 2:** Run. Expected: FAIL. Implement, fitting the calories-per-serving divisor on recipes that state servings. Print the typical error; if the estimate is no better than always answering 4, use 4 and say so in the report.
-- [ ] **Step 3:** Check the 200 most used ingredients by hand and record fixes in `corrections.csv`. Commit: `Add nutrition and serving estimates to the library`.
+- [x] **Step 1:** Tests: 1 lb is 453.6 g; 1 cup flour and 2 eggs use USDA portion weights; 89% weighed gives None and 90% gives numbers; staples do not count toward the 90%; "water" is corrected; stated servings are kept with `False`; unknown nutrition gives `(4, True)`.
+- [x] **Step 2:** Run. Expected: FAIL. Implement, fitting the calories-per-serving divisor on recipes that state servings. Print the typical error; if the estimate is no better than always answering 4, use 4 and say so in the report.
+- [x] **Step 3:** Check the 200 most used ingredients by hand and record fixes in `corrections.csv`. Commit: `Add nutrition and serving estimates to the library`.
 
 ### Task 5: Ship and load the library
 
@@ -98,9 +110,9 @@
 
 **Interfaces:** Produces `load_library(db, path=DEFAULT) -> LoadResult(added, updated, hidden)`, and `python -m app.library load`.
 
-- [ ] **Step 1:** Tests with a small file: loading adds recipes with a null household; loading again adds none; a changed recipe updates in place and keeps its id; a missing one becomes `hidden` and its plan entry still lists; kitchen recipes are untouched.
-- [ ] **Step 2:** Run. Expected: FAIL. Implement with bulk inserts, creating each ingredient once. Run. Expected: PASS.
-- [ ] **Step 3:** Generate the real file. Expected: under 3 MB and loads in under 30 seconds. Commit: `Ship the recipe library`.
+- [x] **Step 1:** Tests with a small file: loading adds recipes with a null household; loading again adds none; a changed recipe updates in place and keeps its id; a missing one becomes `hidden` and its plan entry still lists; kitchen recipes are untouched.
+- [x] **Step 2:** Run. Expected: FAIL. Implement with bulk inserts, creating each ingredient once. Run. Expected: PASS.
+- [x] **Step 3:** Generate the real file. Expected: under 3 MB and loads in under 30 seconds. Commit: `Ship the recipe library`.
 
 ### Task 6: Recipes API without Gemini
 
@@ -108,18 +120,18 @@
 
 **Interfaces:** Produces the `GET` endpoints of spec §10 and `DELETE /recipes/{id}`. `RecipeCard{id, name, kind, minutes, servings, servings_estimated, calories, protein, missing: list[str], uses: int, mine: bool}`. `/recipes/home` returns `{cook_now, small_shop, mine}`, or `{starter, mine}` for an empty kitchen. `RecipeOut` adds `steps: list[str]`, source fields, and `related` for each missing ingredient.
 
-- [ ] **Step 1:** Tests: sections split at 0 and 1 to 3 missing; staples never count as missing; a recipe using none of your stock is not suggested; desserts are searchable but not suggested; search matches titles and ingredients, title first; time, protein and calorie filters exclude recipes with unknown values; 24 a page; another household's recipe is a `404`; a library recipe cannot be deleted; a planned recipe gives `409`. Ingredient suggestions come only from common library names and the kitchen's own.
-- [ ] **Step 2:** Run. Expected: FAIL. Implement. The index holds only ids, titles, canonical keys, kind, time and nutrition, and loads on first use. Kitchen recipes are read per request.
-- [ ] **Step 3:** Run all tests. Measure `/recipes/home` with the real library and 40 stock items. Expected: under 200 ms. Commit: `Rank and search the library and remove Gemini`.
+- [x] **Step 1:** Tests: sections split at 0 and 1 to 3 missing; staples never count as missing; a recipe using none of your stock is not suggested; desserts are searchable but not suggested; search matches titles and ingredients, title first; time, protein and calorie filters exclude recipes with unknown values; 24 a page; another household's recipe is a `404`; a library recipe cannot be deleted; a planned recipe gives `409`. Ingredient suggestions come only from common library names and the kitchen's own.
+- [x] **Step 2:** Run. Expected: FAIL. Implement. The index holds only ids, titles, canonical keys, kind, time and nutrition, and loads on first use. Kitchen recipes are read per request.
+- [x] **Step 3:** Run all tests. Measure `/recipes/home` with the real library and 40 stock items. Expected: under 200 ms. Commit: `Rank and search the library and remove Gemini`.
 
 ### Task 7: Recipes and Grocery pages
 
 **Files:** Create `pages/RecipesPage.jsx`, `components/RecipeSheet.jsx`; Delete `RecipeSearchPage.jsx`; Modify `App.jsx`, `api.js`, `planState.js`, `pages/MealPlanPage.jsx`, `pages/GroceryListPage.jsx`, CSS; Test `api.test.js`
 
-- [ ] **Step 1:** API function tests (paths and parameters). Run. Expected: FAIL. Implement. Expected: PASS.
-- [ ] **Step 2:** Build the layout in spec §8.1. Search waits 250 ms after typing and ignores answers to older queries. Cards load details only when opened. The sheet shows numbered steps, "about 4" when estimated, nutrition or "Not enough detail for nutrition", and the source line. Planning behaves as it does today.
-- [ ] **Step 3:** The "+ add" form on Meal Plan offers your recipes and this week's, with search for the rest, since 3,000 options cannot go in one menu. Grocery shows the "Check you have" group, collapsed, outside "Bought everything".
-- [ ] **Step 4:** `npm test && npm run build`. Expected: PASS, at most 60 KB compressed. Commit: `Show the recipe library`.
+- [x] **Step 1:** API function tests (paths and parameters). Run. Expected: FAIL. Implement. Expected: PASS.
+- [x] **Step 2:** Build the layout in spec §8.1. Search waits 250 ms after typing and ignores answers to older queries. Cards load details only when opened. The sheet shows numbered steps, "about 4" when estimated, nutrition or "Not enough detail for nutrition", and the source line. Planning behaves as it does today.
+- [x] **Step 3:** The "+ add" form on Meal Plan offers your recipes and this week's, with search for the rest, since 3,000 options cannot go in one menu. Grocery shows the "Check you have" group, collapsed, outside "Bought everything".
+- [x] **Step 4:** `npm test && npm run build`. Expected: PASS, at most 60 KB compressed. Commit: `Show the recipe library`.
 
 ### Task 8: Read a recipe from a link
 

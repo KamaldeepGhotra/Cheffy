@@ -96,7 +96,7 @@ export default function InventoryPage() {
       return
     }
     let cancelled = false
-    searchIngredients(currentName)
+    searchIngredients(HOUSEHOLD_ID, currentName)
       .then((matches) => {
         if (cancelled) return
         setSuggestions(matches.filter((m) => m.score >= 60 && m.name !== currentName))
