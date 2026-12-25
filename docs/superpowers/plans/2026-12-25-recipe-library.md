@@ -12,7 +12,7 @@
 
 ## Progress
 
-Tasks 1 to 7 are done. Next is Task 8. Before running this branch on an existing `cheffy.db`, do Task 10 step 1.
+All 10 tasks are done.
 
 Changes made while building:
 - `foods.csv` (hand-checked foods) replaces `corrections.csv`: automatic USDA matching was too often wrong.
@@ -20,7 +20,9 @@ Changes made while building:
 - Recipes without stated servings show no nutrition, since a per-serving number would be a guess.
 - With the 90% rule, about 250 of 3,078 recipes have nutrition (168 of them meals), so those filters return few results.
 - Deleting a recipe is refused while any meal plan entry uses it, including past and cooked ones.
-- Task 7 had one quick browser pass at 390 px. Task 10 still needs the full walk. One 404 in the browser console is unexplained, possibly the missing favicon.
+- Ingredient lines are previewed as they are typed, using the same `/recipes/preview` endpoint, with unclear ones highlighted.
+- Editing keeps nutrition only while the ingredients are unchanged; it is rescaled when the servings change.
+- "+ Add recipe" sits at the top of the Recipes tab, so it is also reachable while searching.
 
 ## Global Constraints
 
@@ -139,9 +141,9 @@ Changes made while building:
 
 **Interfaces:** Produces `fetch_page(url: str) -> str`, raising `FetchError(message)`; `read_recipe(html: str, url: str) -> Draft | None`; `read_line(text: str) -> tuple[float | None, str | None, str]`; `POST /recipes/preview -> Draft`.
 
-- [ ] **Step 1:** Fetch tests with a fake resolver and transport: loopback, private, link-local, IPv6 and IPv4-mapped addresses refused; a public page redirecting to a private one refused; a fourth redirect, 2 MB plus one byte, a non-HTML type, another port and a slow server refused; the connection uses the address that was checked.
-- [ ] **Step 2:** Reading tests: a plain object, a list, `@graph`, `HowToStep` and `HowToSection`, yields of "4 servings", `["4", "4 servings"]` and none, durations like `PT1H30M`, broken JSON, no recipe, and HTML inside text turned into plain text. `read_line`: "1 1/2 cups rice", "½ tsp salt", "2-3 carrots, sliced", "500g beef", "salt to taste".
-- [ ] **Step 3:** Run. Expected: FAIL. Implement with the standard library and the existing `httpx`. Run. Expected: PASS. Commit: `Read recipes from links safely`.
+- [x] **Step 1:** Fetch tests with a fake resolver and transport: loopback, private, link-local, IPv6 and IPv4-mapped addresses refused; a public page redirecting to a private one refused; a fourth redirect, 2 MB plus one byte, a non-HTML type, another port and a slow server refused; the connection uses the address that was checked.
+- [x] **Step 2:** Reading tests: a plain object, a list, `@graph`, `HowToStep` and `HowToSection`, yields of "4 servings", `["4", "4 servings"]` and none, durations like `PT1H30M`, broken JSON, no recipe, and HTML inside text turned into plain text. `read_line`: "1 1/2 cups rice", "½ tsp salt", "2-3 carrots, sliced", "500g beef", "salt to taste".
+- [x] **Step 3:** Run. Expected: FAIL. Implement with the standard library and the existing `httpx`. Run. Expected: PASS. Commit: `Read recipes from links safely`.
 
 ### Task 9: Add, edit and delete your recipes
 
@@ -149,12 +151,12 @@ Changes made while building:
 
 **Interfaces:** Consumes `Draft`. Produces `POST /recipes` and `PATCH /recipes/{id}` taking `{household_id, name, servings, minutes, ingredients: list[str], steps: list[str], source_url?}`. `PATCH` on a library recipe returns a new kitchen copy with `copied_from_id`.
 
-- [ ] **Step 1:** API tests: saving stores raw text, amounts and order; an edited library recipe leaves the original unchanged but hides it for that kitchen only; existing plan entries keep pointing where they did; only `http` and `https` source links are accepted; empty title or no ingredients is `422`.
-- [ ] **Step 2:** Form tests on pure functions: draft to fields and back, and which lines need attention. Run. Expected: FAIL. Implement. Expected: PASS.
-- [ ] **Step 3:** Build the flow in spec §8.2: link, "Type it in", review, save, with a clear message when a page cannot be read. Unsaved text survives a failed save. Commit: `Add recipes from a link or by hand`.
+- [x] **Step 1:** API tests: saving stores raw text, amounts and order; an edited library recipe leaves the original unchanged but hides it for that kitchen only; existing plan entries keep pointing where they did; only `http` and `https` source links are accepted; empty title or no ingredients is `422`.
+- [x] **Step 2:** Form tests on pure functions: draft to fields and back, and which lines need attention. Run. Expected: FAIL. Implement. Expected: PASS.
+- [x] **Step 3:** Build the flow in spec §8.2: link, "Type it in", review, save, with a clear message when a page cannot be read. Unsaved text survives a failed save. Commit: `Add recipes from a link or by hand`.
 
 ### Task 10: Check it for real
 
-- [ ] **Step 1:** Back up `backend/cheffy.db`, then `alembic stamp 0001 && alembic upgrade head` and load the library. Confirm the 10 recipes, the plan and the inventory are intact.
-- [ ] **Step 2:** On a copy, walk it at 390 px and 1280 px: the five kitchens from spec §2, search and filters, plan, shop, cook, undo, add by hand, edit, delete, server stopped. Then try three real recipe links and report which work.
-- [ ] **Step 3:** Measure every limit in spec §1.1 and put the numbers in the README, with sources and licences. Commit: `Document the recipe library`.
+- [x] **Step 1:** Back up `backend/cheffy.db`, then `alembic stamp 0001 && alembic upgrade head` and load the library. Confirm the 10 recipes, the plan and the inventory are intact.
+- [x] **Step 2:** On a copy, walk it at 390 px and 1280 px: the five kitchens from spec §2, search and filters, plan, shop, cook, undo, add by hand, edit, delete, server stopped. Then try three real recipe links and report which work.
+- [x] **Step 3:** Measure every limit in spec §1.1 and put the numbers in the README, with sources and licences. Commit: `Document the recipe library`.
