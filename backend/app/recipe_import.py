@@ -7,6 +7,7 @@ result in a form before anything is saved.
 import html
 import json
 import re
+from collections import deque
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
 
@@ -14,7 +15,10 @@ from app.matching import canonical
 from app.schemas import Draft, DraftLine
 from app.units import CANONICAL_UNITS, normalize_unit
 
-MAX_LINES = 100
+# A little more than the form accepts, so a page with too much gets a message, not a silent cut.
+MAX_LINES = 300
+MAX_INGREDIENT = 600
+MAX_STEP = 20_000
 
 _FRACTIONS = {"¼": "1/4", "½": "1/2", "¾": "3/4", "⅓": "1/3", "⅔": "2/3", "⅛": "1/8", "⅜": "3/8", "⅝": "5/8", "⅞": "7/8"}
 _NUMBER = r"\d+\s+\d+/\d+|\d+/\d+|\d*\.\d+|\d+"
@@ -51,6 +55,11 @@ def read_line(text: str) -> tuple[float | None, str | None, str]:
     for symbol, fraction in _FRACTIONS.items():
         text = text.replace(symbol, f" {fraction}")
     rest = text.replace("⁄", "/").replace("*", "")
+    # "1-1/2" and "1 and 1/2" are one and a half, not a range.
+    rest = re.sub(r"(?<![\d/.])(\d+)\s*(?:-|–|and\b|&)\s*(\d+/\d+)", r"\1 \2", rest)
+    rest = re.sub(r"(?<=\d),(?=\d{3}\b)", "", rest)  # 1,000
+    rest = re.sub(r"(?<=\d),(?=\d)", ".", rest)  # 1,5
+    rest = re.sub(rf"(\d)-(?={_UNIT.pattern})", r"\1 ", rest, flags=re.I)  # 8-ounce
     while (shorter := re.sub(r"\([^()]*\)", " ", rest)) != rest:  # brackets inside brackets
         rest = shorter
     rest = re.sub(r"[()]", " ", rest)
@@ -74,10 +83,11 @@ def read_line(text: str) -> tuple[float | None, str | None, str]:
         # The same amount again in other units: "1 lb / 500g beef".
         rest = re.sub(rf"^/\s*(?:{_NUMBER})\s*{_UNIT.pattern}", "", rest, flags=re.I)
         # "3 15oz. cans" counts cans, and "400g can" is already weighed.
-        sized = re.match(r"(?:\d[\d.]*[\s-]?(?:oz|ounces?|g|ml)\.?\s*)?(?:cans?|tins?)\s+", rest, re.I)
+        sized = re.match(r"(?:\d[\d.]*\s?(?:oz|ounces?|g|ml)\.?\s*)?(can|tin|pack|package|packet)s?\s+", rest, re.I)
         if sized and quantity is not None:
             rest = rest[sized.end():]
-            unit = "can" if unit == "each" else unit
+            container = "can" if sized.group(1).lower() in ("can", "tin") else "pack"
+            unit = container if unit == "each" else unit
             if canonical(rest) == "tomato":
                 rest = "canned tomato"
         if unit == "each" and re.match(r"garlic cloves?\b", rest, re.I):
@@ -90,6 +100,7 @@ def draft_line(text: str) -> DraftLine:
     quantity, unit, name = read_line(text)
     unclear = (
         not re.search(r"[^\W\d_]{2}", name)
+        or bool(re.search(r"\d|^\W", name))
         or len(name.split()) > 5
         or text.rstrip().endswith(":")
         # There was a number, but not where an amount should be.
@@ -98,12 +109,15 @@ def draft_line(text: str) -> DraftLine:
     return DraftLine(text=text, quantity=quantity, unit=unit, name=name, unclear=unclear)
 
 
-def _plain(value, limit: int = 2000) -> str:
+# Pages are untrusted and up to 2 MB, so everything here must take time in proportion to its input.
+def _plain(value, limit: int) -> str:
     if not isinstance(value, str):
         return ""
     # Unescaped twice, since sites escape inside JSON too, then tags go.
-    text = re.sub(r"<(script|style)\b.*?</\1\s*>", " ", html.unescape(html.unescape(value)), flags=re.I | re.S)
-    text = re.sub(r"<[^>]*>", "", text).replace("<", "")
+    first, *scripts = re.split(r"<(?:script|style)\b", html.unescape(html.unescape(value)), flags=re.I)
+    after = (re.split(r"</(?:script|style)\s*>", part, maxsplit=1, flags=re.I)[1:] for part in scripts)
+    text = " ".join([first, *(rest for found in after for rest in found)])
+    text = re.sub(r"<[^<>]*>", "", text).replace("<", "")
     return re.sub(r"\s+", " ", text).strip()[:limit]
 
 
@@ -129,9 +143,9 @@ class _Scripts(HTMLParser):
 
 
 def _find_recipe(data) -> dict | None:
-    queue = [data]
+    queue = deque([data])
     while queue:
-        item = queue.pop(0)
+        item = queue.popleft()
         if isinstance(item, list):
             queue.extend(item)
         elif isinstance(item, dict):
@@ -146,13 +160,13 @@ def _find_recipe(data) -> dict | None:
 def _steps(value) -> list[str]:
     if isinstance(value, str):
         parts = re.split(r"\n|<br\s*/?>|</p>|</li>", html.unescape(value), flags=re.I)
-        return [text for text in map(_plain, parts) if text]
+        return [text for text in (_plain(part, MAX_STEP) for part in parts) if text]
     if isinstance(value, list):
         return [step for item in value for step in _steps(item)]
     if isinstance(value, dict):
         if value.get("itemListElement"):
             return _steps(value["itemListElement"])
-        text = _plain(value.get("text")) or _plain(value.get("name"))
+        text = _plain(value.get("text"), MAX_STEP) or _plain(value.get("name"), MAX_STEP)
         return [text] if text else []
     return []
 
@@ -193,7 +207,8 @@ def read_recipe(page: str, url: str) -> Draft | None:
         return None
 
     lines = recipe.get("recipeIngredient") or recipe.get("ingredients") or []
-    lines = [text for text in map(_plain, lines if isinstance(lines, list) else [lines]) if text][:MAX_LINES]
+    lines = lines[:MAX_LINES] if isinstance(lines, list) else [lines]
+    lines = [text for text in (_plain(line, MAX_INGREDIENT) for line in lines) if text]
     name = _plain(recipe.get("name"), 200)
     if not name and not lines:
         return None

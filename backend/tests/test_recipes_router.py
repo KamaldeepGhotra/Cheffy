@@ -307,3 +307,12 @@ def test_edit_refusals(client, db_session):
     assert edit(client, mine.id, ingredients=["("]).status_code == 422
     db_session.refresh(mine)
     assert (mine.name, len(mine.ingredients)) == ("Mine", 1)
+
+
+@pytest.mark.parametrize("word", ["cookie", "cookies", "cooki", "smoothie", "smoothies", "pie", "pies", "curry", "curries"])
+def test_search_finds_singular_and_plural_alike(client, db_session, word):
+    for title in ("Oat Cookies", "Sugar Cookie", "Berry Smoothie", "Two Smoothies", "Apple Pie", "Mini Pies", "Lamb Curry", "Two Curries"):
+        add_recipe(db_session, title, ["rice"])
+    found = names(search(client, q=word)["results"])
+    assert len(found) == 2
+    assert all(word[:3] in title.lower() for title in found)

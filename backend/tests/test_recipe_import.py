@@ -1,4 +1,5 @@
 import json
+import time
 
 import pytest
 
@@ -98,6 +99,14 @@ def test_broken_or_missing_data():
     ("▢ 1 onion", (1, "each", "onion")),
     ("1/0 cup sugar", (None, None, "sugar")),
     ("", (None, None, "")),
+    ("1-1/2 cups flour", (1.5, "cup", "flour")),
+    ("1-½ cups flour", (1.5, "cup", "flour")),
+    ("1 and 1/2 cups flour", (1.5, "cup", "flour")),
+    ("1/2-3/4 cup flour", (0.5, "cup", "flour")),
+    ("1,000 g flour", (1000, "g", "flour")),
+    ("1,5 dl cream", (150, "ml", "cream")),
+    ("8-ounce package cream cheese", (8, "oz", "cream cheese")),
+    ("2 8-oz. packages cream cheese", (2, "pack", "cream cheese")),
     ("3 15oz. cans black beans", (3, "can", "black bean")),
     ("400g can chopped tomatoes", (400, "g", "canned tomato")),
     ("1 lb / 500g beef mince / ground beef (, 20% fat (Note 2))", (1, "lb", "ground beef")),
@@ -114,3 +123,29 @@ def test_read_line(text, expected):
 def test_unclear_lines_are_marked():
     lines = read(recipeIngredient=["12", "For the sauce:", "about 2 handfuls or so of whatever greens you like best", "1 egg"]).ingredients
     assert [line.unclear for line in lines] == [True, True, True, False]
+
+
+def test_a_number_left_in_the_name_is_unclear():
+    [line] = read(recipeIngredient=["2 cups 00 flour or 1/2 of something"]).ingredients
+    assert line.unclear
+
+
+def test_long_steps_reach_the_form_whole():
+    long = "Stir well. " * 450
+    assert read(recipeInstructions=long).steps == [long.strip()]
+    assert len(read(recipeInstructions=["Stir."] * 120).steps) == 120
+
+
+@pytest.mark.parametrize("changes", [
+    {"name": "<script" * 100_000},
+    {"name": "<" * 1_000_000},
+    {"name": "<style>" * 100_000},
+    {"recipeInstructions": ["<script" * 1000] * 150},
+    {"recipeIngredient": ["(" * 900 + ")" * 900] * 500},
+    {"video": [[]] * 500_000, "@type": "Thing"},
+])
+def test_hostile_pages_do_not_hang_the_server(changes):
+    text = page({**SOUP, **changes})
+    start = time.perf_counter()
+    read_recipe(text, URL)
+    assert time.perf_counter() - start < 1.5

@@ -46,6 +46,10 @@ def test_reads_a_public_domain_recipe(recipes):
     ("1 dozen eggs", "egg", 12, "each"),
     ("1 stick butter", "butter", 8, "tbsp"),
     ("Salt, to taste", "salt", None, None),
+    ("14 oz (400 g) can of tomatoes", "canned tomato", 400, "g"),
+    ("2-1/2 pounds chicken breasts", "chicken breast", 2.5, "lb"),
+    ("½ large bunch each of dill, oregano, thyme, and parsley", "dill", 0.5, "bunch"),
+    ("1/2-3/4 cup sugar", "sugar", 0.5, "cup"),
     ("2 tbsp butter or margarine", "butter", 2, "tbsp"),
 ])
 def test_parse_line(text, name, quantity, unit):

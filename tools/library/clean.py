@@ -65,6 +65,7 @@ def parse_line(text: str) -> Line:
     readable = re.sub(r"\bea\.? ", " ", text)
     readable = re.sub(r"(\d) ?qts?\b", r"\1 quarts", readable)
     readable = re.sub(r"(\d+(?:\.\d+)?)\s*dl\b", lambda m: f"{float(m.group(1)) * 100:g} ml", readable, flags=re.I)
+    readable = re.sub(r"(?<![\d/.])(\d+)-(\d+/\d+)", r"\1 \2", readable)  # "2-1/2" is two and a half
     parsed = parse_ingredient(readable)
     if not parsed.name:
         return Line(text, "")
@@ -84,8 +85,10 @@ def parse_line(text: str) -> Line:
         order = {"g": 0, "kg": 0, "oz": 1, "lb": 1}
         rank = lambda unit: order.get(unit, 2 if to_base(1, unit)[0] == "volume" else 3)  # noqa: E731
         (quantity, unit), each = min(amounts, key=lambda pair: rank(pair[0][1]))
-        if each and amounts[0][0][1] != unit:  # "2 (15 oz) cans" is 30 oz
-            quantity *= amounts[0][0][0]
+        count, counted = amounts[0][0]
+        # "2 (15 oz) cans" is 30 oz, but "14 oz (400 g) can" is one weight given twice.
+        if each and counted != unit and to_base(1, counted)[0] not in ("mass", "volume"):
+            quantity *= count
         best = (round(quantity, 3), unit)
         if any(unit == "can" for (_, unit), _ in amounts) and canonical(name).split()[-1] == "tomato":
             name = "canned tomato"

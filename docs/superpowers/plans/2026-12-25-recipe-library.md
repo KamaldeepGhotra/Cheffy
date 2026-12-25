@@ -160,3 +160,16 @@ Changes made while building:
 - [x] **Step 1:** Back up `backend/cheffy.db`, then `alembic stamp 0001 && alembic upgrade head` and load the library. Confirm the 10 recipes, the plan and the inventory are intact.
 - [x] **Step 2:** On a copy, walk it at 390 px and 1280 px: the five kitchens from spec §2, search and filters, plan, shop, cook, undo, add by hand, edit, delete, server stopped. Then try three real recipe links and report which work.
 - [x] **Step 3:** Measure every limit in spec §1.1 and put the numbers in the README, with sources and licences. Commit: `Document the recipe library`.
+
+## Left for later
+
+From the final review. None blocks local use.
+
+- Editing a copy of an "about 4" recipe turns the guess into "serves 4".
+- Absurd input (thousands of digits, stray control characters) gets a server error instead of a message.
+- A very slow DNS server can hold a link request past the 10-second limit.
+- A few obsolete IPv6 ranges are not refused. No way to reach anything through them was found.
+- A link that fails has to be pasted again.
+- A failed search in the Meal Plan "+ add" form keeps saying "Searching…" under the error.
+- USDA is credited in the README and licence file, not in the app.
+- Before hosting: two people cooking at the same moment on Postgres can take stock twice.

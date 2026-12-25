@@ -10,7 +10,7 @@ services:
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
-        value: 3.12.6
+        value: 3.12.16
       - key: DATABASE_URL
         sync: false
       - key: ALLOWED_ORIGINS

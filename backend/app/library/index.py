@@ -76,7 +76,9 @@ def read_kitchen(db: Session, household_id: str) -> Kitchen:
 
 
 def _words(text: str) -> tuple[str, ...]:
-    return tuple(normalize_ingredient_name(word) for word in re.findall(r"[^\W_]+", text.lower()))
+    singular = (normalize_ingredient_name(word) for word in re.findall(r"[^\W_]+", text.lower()))
+    # "Cookies" becomes "cooky" and "cookie" stays, so both end the same way here.
+    return tuple(re.sub(r"([^aeiou])y$", r"\1ie", word) for word in singular)
 
 
 def needed(names) -> tuple[tuple[str, str], ...]:
