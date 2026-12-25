@@ -1,6 +1,6 @@
 # Accounts, Kitchens and Onboarding: Design
 
-**Status:** updated for the recipe library on 2026-12-25, waiting for Kam's approval. First proposed 2026-09-15. Follows the [weekly loop fixes](2026-12-25-weekly-loop-fixes-design.md) and the [recipe library](2026-12-25-recipe-library-design.md).
+**Status:** updated for the recipe library and approved by Kam on 2026-12-25. First proposed 2026-09-15. Follows the [weekly loop fixes](2026-12-25-weekly-loop-fixes-design.md) and the [recipe library](2026-12-25-recipe-library-design.md).
 
 **What this update changed:** AI limits are gone with Gemini. The tables, joining rules and migration match the code as it is now. New: how existing data is kept, local sign-in, a limit on reading links, two leaks found in the current code, and a smaller sign-in package. §18 lists every call Kam should check.
 
@@ -479,7 +479,7 @@ All of these must be true before real data goes online:
 
 ## 17. Risks
 
-- **It touches every router and page.** Build the foundation (schema, auth, kitchens) first; routers and pages follow one at a time. The [2026-09-16 plan](../plans/2026-09-16-accounts-kitchens.md) is outdated and will be replaced.
+- **It touches every router and page.** Build the foundation (schema, auth, kitchens) first; routers and pages follow one at a time. See the [plan](../plans/2026-12-25-accounts-kitchens.md).
 - **The free API sleeps.** A reviewer may wait about a minute on the first visit. Waking it from the sign-in page softens this; an always-on instance costs money, so that is left for Kam to decide at launch.
 - **Supabase pauses idle free projects** after 7 days, which would take the demo down. Regular use prevents it.
 - **Someone could script demo sign-ins.** Supabase limits anonymous sign-ins per IP address, old demo kitchens are deleted, and link reading has an overall cap. Using up that cap would block link reading for everyone for up to an hour; typing recipes in keeps working.
