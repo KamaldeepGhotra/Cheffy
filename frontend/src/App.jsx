@@ -20,7 +20,9 @@ const TABS = {
 const TAB_KEYS = Object.keys(TABS)
 const WAKING_AFTER = 3000
 
-function Starting({ error, onRetry }) {
+// Trying again reloads the page: the sign-in package answers from memory for a while after a
+// failure, so asking it again would keep failing after Supabase is back.
+function Starting({ error = null }) {
   const [slow, setSlow] = useState(false)
 
   useEffect(() => {
@@ -35,7 +37,7 @@ function Starting({ error, onRetry }) {
         {error ? (
           <div className="banner-error" role="alert">
             <span>{error}</span>
-            <button type="button" className="btn" onClick={onRetry}>Try again</button>
+            <button type="button" className="btn" onClick={() => window.location.reload()}>Try again</button>
           </div>
         ) : (
           <div className="loading" aria-label="Loading">
@@ -133,33 +135,20 @@ function SignedIn({ user }) {
   const [me, setMe] = useState(null)
   const [error, setError] = useState(null)
 
-  function load() {
-    setError(null)
+  useEffect(() => {
     getMe().then(setMe).catch((err) => setError(err.message))
-  }
-  useEffect(load, [])
+  }, [])
 
-  if (!me) return <Starting key={error} error={error} onRetry={load} />
+  if (!me) return <Starting error={error} />
   return <Kitchen me={me} email={user.email} onMe={setMe} />
 }
 
 export default function App() {
   // null until known, then { user } or { problem }.
   const [session, setSession] = useState(null)
-  const [attempt, setAttempt] = useState(0)
-  useEffect(() => onSession(setSession), [attempt])
+  useEffect(() => onSession(setSession), [])
 
-  if (!session || session.problem) {
-    return (
-      <Starting
-        error={session?.problem}
-        onRetry={() => {
-          setSession(null)
-          setAttempt(attempt + 1)
-        }}
-      />
-    )
-  }
+  if (!session || session.problem) return <Starting error={session?.problem} />
   if (!session.user) return <SignInPage invited={pendingInvite() !== null} />
   // Someone else signing in starts from nothing.
   return <SignedIn key={session.user.id} user={session.user} />
