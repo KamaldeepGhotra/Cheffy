@@ -107,12 +107,19 @@ class GroceryListRequest(BaseModel):
     servings: dict[int, int]
 
 
+class StockNote(BaseModel):
+    quantity: float
+    unit: str
+
+
 class GroceryLine(BaseModel):
     ingredient_id: int
     ingredient_name: str
     needed: float
     unit: str
     recipes: list[str] = []
+    # Stock in units that can't be compared with this line, e.g. "1 bag" against cups.
+    also_have: list[StockNote] = []
 
 
 class GroceryListResponse(BaseModel):

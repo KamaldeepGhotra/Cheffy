@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Date, DateTime, Float, ForeignKey
+from sqlalchemy import Column, Integer, String, Date, DateTime, Float, ForeignKey, JSON
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
 from app.db import Base
@@ -67,5 +67,8 @@ class MealPlanEntry(Base):
     recipe_id = Column(Integer, ForeignKey("recipes.id"), nullable=False)
     servings = Column(Integer, nullable=False, default=1)
     assigned_to = Column(String, nullable=True)
+    cooked_at = Column(DateTime, nullable=True)
+    # What cooking took out of inventory, so undoing it can put exactly that back.
+    cooked_deductions = Column(JSON, nullable=True)
 
     recipe = relationship("Recipe")
