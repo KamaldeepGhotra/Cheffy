@@ -33,7 +33,7 @@ def _get_entry_or_404(db: Session, entry_id: int, household_id: int) -> MealPlan
 
 
 def _check_assignee(db: Session, profile_id: str | None, household_id: int) -> None:
-    if profile_id and not db.query(Profile).filter_by(id=profile_id, household_id=household_id).first():
+    if profile_id is not None and not db.query(Profile).filter_by(id=profile_id, household_id=household_id).first():
         raise HTTPException(status_code=422, detail="That person isn't in this kitchen")
 
 

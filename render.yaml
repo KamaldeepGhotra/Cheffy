@@ -6,7 +6,7 @@ services:
     region: ohio    # next to the Supabase project (us-east-2); cannot change once created
     rootDir: backend
     buildCommand: pip install -r requirements.txt
-    startCommand: alembic upgrade head && python -m app.library load && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    startCommand: python -c "import app.main" && alembic upgrade head && python -m app.library load && uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION

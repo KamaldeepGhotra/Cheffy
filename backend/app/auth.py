@@ -1,5 +1,7 @@
+import json
 import os
 from dataclasses import dataclass
+from datetime import date
 
 import jwt
 from dotenv import load_dotenv
@@ -20,7 +22,7 @@ if not SUPABASE_URL:
     raise RuntimeError("Set SUPABASE_URL to your Supabase project's address, like https://<ref>.supabase.co")
 
 ISSUER = f"{SUPABASE_URL}/auth/v1"
-keys = jwt.PyJWKClient(f"{ISSUER}/.well-known/jwks.json", timeout=10)
+keys = jwt.PyJWKClient(f"{ISSUER}/.well-known/jwks.json", timeout=3)
 bearer = HTTPBearer(auto_error=False)
 
 
@@ -45,10 +47,11 @@ def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(bear
             algorithms=["ES256", "RS256"],
             audience="authenticated",
             issuer=ISSUER,
+            leeway=30,  # seconds the two servers' clocks may differ
             options={"require": ["exp", "aud", "iss", "sub"]},
         )
-    except jwt.PyJWKClientConnectionError:
-        # Not the person's fault, so don't sign them out.
+    except (jwt.PyJWKClientConnectionError, json.JSONDecodeError):
+        # Supabase is down or answers with an error page. Not the person's fault, so don't sign them out.
         raise HTTPException(status_code=503, detail="Can't check your sign-in right now. Try again.")
     except jwt.PyJWTError:
         raise signed_out
@@ -67,14 +70,19 @@ def display_name(user: User) -> str:
     return name[:50].strip()
 
 
-def current_profile(user: User = Depends(current_user), db: Session = Depends(get_db)) -> Profile:
-    """The caller's profile, created with its own kitchen the first time they come."""
+def current_profile(
+    this_week: date | None = None, user: User = Depends(current_user), db: Session = Depends(get_db)
+) -> Profile:
+    """The caller's profile, created with its own kitchen the first time they come.
+
+    `this_week` is the Monday on the caller's own calendar, for planning a demo kitchen's meals.
+    """
     profile = db.get(Profile, user.id)
     if profile:
         return profile
     try:
         if user.is_anonymous:
-            profile = create_demo(db, user.id)
+            profile = create_demo(db, user.id, this_week)
         else:
             name = display_name(user)
             household = create_household(db, kitchen_name(name))

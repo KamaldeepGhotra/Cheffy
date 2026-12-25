@@ -1,6 +1,6 @@
 """The sample kitchen for people who try Cheffy without signing in."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
@@ -52,7 +52,14 @@ def _clear_old(db: Session) -> None:
         delete_household(db, household.id)
 
 
-def create_demo(db: Session, user_id: str) -> Profile:
+def _week(theirs: date | None) -> date:
+    """The visitor's own week if it can be one right now, since theirs may start hours before or after ours."""
+    today = datetime.now(timezone.utc).date()
+    monday = today - timedelta(days=today.weekday())
+    return theirs if theirs and abs(theirs - monday) in (timedelta(0), timedelta(days=7)) else monday
+
+
+def create_demo(db: Session, user_id: str, this_week: date | None = None) -> Profile:
     """A filled kitchen for one visitor. Does not commit."""
     _clear_old(db)
     household = create_household(db, "Demo kitchen", is_demo=True)
@@ -64,8 +71,7 @@ def create_demo(db: Session, user_id: str) -> Profile:
         ingredient = resolve_or_create_ingredient(db, name, household.id)
         db.add(InventoryItem(ingredient_id=ingredient.id, household_id=household.id, quantity=quantity, unit=unit))
 
-    today = datetime.now(timezone.utc).date()
-    monday = today - timedelta(days=today.weekday())
+    monday = _week(this_week)
     recipes = {recipe.library_key: recipe for recipe in db.query(Recipe).filter(Recipe.library_key.in_(dict(MEALS)))}
     for key, day in MEALS:
         if key in recipes:

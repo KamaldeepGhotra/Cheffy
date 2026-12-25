@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -83,3 +84,17 @@ def test_missing_supabase_url_stops_the_app():
         cwd=Path(__file__).resolve().parents[1], env=env, capture_output=True, text=True)
     assert result.returncode != 0
     assert "SUPABASE_URL" in result.stderr
+
+
+def test_a_token_from_a_clock_slightly_ahead_is_fine():
+    assert ask(make_token(iat=int(time.time()) + 10)).status_code == 200
+    assert ask(make_token(iat=int(time.time()) + 300)).status_code == 401
+
+
+def test_a_maintenance_page_instead_of_keys_is_503(monkeypatch):
+    class Html:
+        def get_signing_key_from_jwt(self, token):
+            json.loads("<html>")
+
+    monkeypatch.setattr(auth, "keys", Html())
+    assert ask(make_token()).status_code == 503

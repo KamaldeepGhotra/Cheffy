@@ -16,6 +16,8 @@ export default function SignInPage({ invited }) {
       await how()
     } catch (err) {
       setError(err.message)
+    } finally {
+      // Also after success: pressing Back from Google can bring this page back as it was.
       setBusy(false)
     }
   }

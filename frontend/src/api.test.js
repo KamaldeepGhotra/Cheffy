@@ -4,6 +4,7 @@ import {
   cookMealPlanEntry,
   deleteInventoryItem,
   deleteRecipe,
+  getMe,
   getRecipe,
   getRecipeHome,
   getWeekGroceryList,
@@ -262,6 +263,15 @@ describe('signing in', () => {
     expect(fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body))).toEqual([
       { code: 'ABC234' }, { code: 'ABC234', bring_items: false },
     ])
+  })
+
+  it('says which week it is here', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 8, 13, 20) }) // Sunday evening
+    const fetchMock = vi.fn().mockResolvedValue(respond(200, {}))
+    vi.stubGlobal('fetch', fetchMock)
+    await getMe()
+    vi.useRealTimers()
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/me\?this_week=2026-09-07$/)
   })
 
   it('says which kind of failure it was', async () => {

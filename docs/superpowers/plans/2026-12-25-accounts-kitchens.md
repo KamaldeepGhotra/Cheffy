@@ -12,6 +12,18 @@
 
 **How it is built:** one agent inline, tests first, then one fresh reviewer for the whole branch, as last time. Branch: `kam/accounts-kitchens`. The first commit marks the spec approved, saves this plan as `docs/superpowers/plans/2026-12-25-accounts-kitchens.md` and deletes the outdated 2026-09-16 plan. The web app does not work on this branch between Task 3 and Task 8.
 
+## Progress
+
+All 10 tasks are done and reviewed. Real Google sign-in is still to be tried, once the dashboards are set up.
+
+Changes made while building:
+- New ingredients are inserted with `ON CONFLICT DO NOTHING`, in name order, instead of in a savepoint. Two recipes sharing new names could otherwise block each other.
+- **Try again** on the start screen reloads the page. The sign-in package repeats a failed answer for about a minute.
+- Requests wait for a database slot before taking a connection (`db_slot`). A burst of about 60 used to freeze the API for 30 seconds or more.
+- Tokens may be up to 30 seconds ahead of the server's clock.
+- The browser sends its own week with `GET /me`, so a demo's meals land in the week the visitor sees.
+- `render.yaml` checks that the app can start before it migrates.
+
 ## Global Constraints
 
 - Code says `household`; everything a person sees says "kitchen".

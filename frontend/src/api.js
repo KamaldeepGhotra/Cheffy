@@ -1,4 +1,5 @@
 import { getToken, refresh, signOut } from './session.js'
+import { startOfWeek, toISODate } from './week.js'
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 
@@ -47,7 +48,9 @@ export function wakeServer() {
 
 // The signed-in person and their kitchen. The first call ever creates both.
 export async function getMe() {
-  return request('/me')
+  // The week on this person's calendar, so a new demo kitchen plans its meals in it.
+  const params = new URLSearchParams({ this_week: toISODate(startOfWeek(new Date())) })
+  return request(`/me?${params}`)
 }
 
 export async function updateMe(displayName) {

@@ -116,7 +116,7 @@ def test_meals_are_only_assigned_to_members(client, db_session, theirs):
     db_session.add(library)
     db_session.commit()
     meal = {"week_start": WEEK, "recipe_id": library.id}
-    for stranger in ("olive", "nobody"):
+    for stranger in ("olive", "nobody", ""):
         assert client.post("/meal-plan", json={**meal, "assigned_to_id": stranger}).status_code == 422
     created = client.post("/meal-plan", json={**meal, "assigned_to_id": "sam"}).json()
     assert (created["assigned_to_id"], created["assigned_to_name"]) == ("sam", "Sam")

@@ -84,3 +84,20 @@ def test_old_demo_kitchens_are_cleared_out_and_real_ones_never(client_for, db_se
 
     # Someone returning after that simply gets a new one.
     assert visitor(client_for, "old").get("/me").json()["is_demo"] is True
+
+
+def test_demo_week_is_the_visitors_own(client_for, db_session, library):
+    monday = datetime.fromisoformat(this_week()).date()
+
+    def planned(name, asked, week):
+        client = visitor(client_for, name)
+        assert client.get("/me", params={"this_week": str(asked)}).status_code == 200
+        return len(client.get("/meal-plan", params={"week_start": str(week)}).json())
+
+    # Around midnight the visitor can still be in last week, or already in the next one.
+    for name, days in (("behind", -7), ("same", 0), ("ahead", 7)):
+        week = monday + timedelta(days=days)
+        assert planned(name, week, week) == 4
+    # Anything else isn't a week it could be now.
+    assert planned("far", monday + timedelta(days=70), monday) == 4
+    assert planned("tuesday", monday + timedelta(days=1), monday) == 4

@@ -64,6 +64,8 @@ The code says "household"; everything people see says "kitchen".
 sqlite3 cheffy.db "select name, invite_code from households where id not in (select household_id from profiles)"
 ```
 
+For a hosted database, run the same `select` in Supabase's SQL editor.
+
 ## The recipe library
 
 `backend/app/library/library.json.gz` holds 3,078 recipes from the [Wikibooks Cookbook](https://en.wikibooks.org/wiki/Cookbook:Table_of_Contents) (CC BY-SA 4.0) and [Public Domain Recipes](https://publicdomainrecipes.com) (Unlicense), with nutrition worked out from USDA FoodData Central. [LICENCE.md](backend/app/library/LICENCE.md) has the details. The file is built offline by [`tools/library/`](tools/library/README.md), so none of that code or data runs on the server.
@@ -101,7 +103,7 @@ One shared database, one API, one frontend URL: Supabase project `cheffy` (us-ea
    - **Authentication → URL Configuration**: set the Site URL to the Vercel production URL. Add that, `http://localhost:5173` and `http://localhost:5180` as redirect URLs.
    - **Integrations → Data API**: turn it off. The migrations also enable row level security on every table, so the publishable key can't read them.
 2. **Google Cloud**: create an OAuth client (web application) with the redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`, and put its id and secret in Supabase's Google provider. Publish the consent screen; in testing mode only listed testers can sign in.
-3. **Render**: open https://render.com/deploy?repo=https://github.com/KamaldeepGhotra/Cheffy. `render.yaml` defines `cheffy-api`. Set `DATABASE_URL` (the pooler string), `SUPABASE_URL` (`https://<project-ref>.supabase.co`) and `ALLOWED_ORIGINS` (the Vercel production URL). The API creates its tables and loads the recipe library on first start; check `https://<service>.onrender.com/health` returns `{"status": "ok"}`.
+3. **Render**: if the service already exists, back up its database and set `SUPABASE_URL` **before** deploying this version. Migration `0003` cannot be undone. Otherwise, open https://render.com/deploy?repo=https://github.com/KamaldeepGhotra/Cheffy. `render.yaml` defines `cheffy-api`. Set `DATABASE_URL` (the pooler string), `SUPABASE_URL` (`https://<project-ref>.supabase.co`) and `ALLOWED_ORIGINS` (the Vercel production URL). The API creates its tables and loads the recipe library on first start; check `https://<service>.onrender.com/health` returns `{"status": "ok"}`.
 4. **Vercel**: the frontend deploys from the CLI: `cd frontend && vercel --prod`. Set `VITE_API_URL` (the Render URL), `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as Production environment variables. They are baked in at build time, so changing one takes another `vercel --prod`.
 
 Supabase keeps the accounts of demo visitors. To clear out old ones now and then, run this in its SQL editor:
