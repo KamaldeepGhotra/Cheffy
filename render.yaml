@@ -13,5 +13,7 @@ services:
         value: 3.12.16
       - key: DATABASE_URL
         sync: false
+      - key: SUPABASE_URL
+        sync: false
       - key: ALLOWED_ORIGINS
         sync: false
