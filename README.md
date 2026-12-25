@@ -1,8 +1,8 @@
 # Cheffy
 
-Meal prep for two roommates: a shared inventory of what is in the kitchen, recipes ranked by what is on hand, a weekly meal plan, and a grocery list that is the recipes you picked minus what you already have.
+Meal prep for a household: a shared inventory of what is in the kitchen, recipes ranked by what is on hand, a weekly meal plan, and a grocery list that is the recipes you picked minus what you already have.
 
-Backend: FastAPI + SQLAlchemy in `backend/`. Frontend: React + Vite in `frontend/`. The plan and contracts both of us build against live in `docs/superpowers/plans/2026-09-11-mvp-plan.md`.
+Backend: FastAPI + SQLAlchemy in `backend/`. Frontend: React + Vite in `frontend/`. Designs live in `docs/superpowers/specs/`.
 
 ## Run it locally
 
@@ -36,12 +36,12 @@ Tests: `cd backend && python -m pytest` and `cd frontend && npm test`.
 
 ## Deploy
 
-One shared database, one API, one frontend URL: Supabase project `cheffy` (us-east-2), Render service `cheffy-api` (Ohio, free plan), Vercel project `cheffy` (Andreas's account).
+One shared database, one API, one frontend URL: Supabase project `cheffy` (us-east-2), Render service `cheffy-api` (Ohio, free plan), and a Vercel project that still has to be created on Kam's account (the first one was on a former collaborator's).
 
 1. **Supabase**: create the project in us-east-2 so it sits next to the API. Open **Connect → Session pooler** and copy that string, host included (user `postgres.<project-ref>`, port 5432; the host cannot be worked out from the region). Not the direct `db.<ref>.supabase.co` string: it is IPv6-only and Render is IPv4-only.
 2. **Render**: open https://render.com/deploy?repo=https://github.com/KamaldeepGhotra/Cheffy. `render.yaml` defines `cheffy-api`. Set `DATABASE_URL` (the pooler string), `GEMINI_API_KEY`, and `ALLOWED_ORIGINS` (the Vercel production URL). The API creates its tables on first start; check `https://<service>.onrender.com/health` returns `{"status": "ok"}`.
 3. **Lock down Supabase's Data API**: once the tables exist, enable row level security on every table (no policies needed) and turn off **Integrations → Data API → Enable Data API**. The API connects as `postgres`, which bypasses RLS; without this step the tables can be reachable with the project's public anon key.
-4. **Vercel**: Vercel will not import a personal repo for a collaborator, so the frontend deploys from the CLI: `cd frontend && vercel --prod`. `VITE_API_URL` (the Render URL) is set as a Production environment variable on the project and baked in at build time, so changing it takes another `vercel --prod`.
+4. **Vercel**: the frontend deploys from the CLI: `cd frontend && vercel --prod`. `VITE_API_URL` (the Render URL) is set as a Production environment variable on the project and baked in at build time, so changing it takes another `vercel --prod`.
 
 After merging to `main`: run `vercel --prod` again for frontend changes, since the Vercel project is not connected to Git. Render redeploys by itself only if Auto-Deploy is on in the service's settings; otherwise use **Manual Deploy → Deploy latest commit**.
 

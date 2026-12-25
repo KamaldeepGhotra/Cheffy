@@ -17,7 +17,7 @@ describe('defaultPlanEntry', () => {
   })
 
   it("ignores the other person's meals and planned meals without a day", () => {
-    const entries = [entry(2, 'Andreas'), { id: 99, day: null, assigned_to: 'Kam', servings: 1 }]
+    const entries = [entry(2, 'Sam'), { id: 99, day: null, assigned_to: 'Kam', servings: 1 }]
     expect(defaultPlanEntry({ entries, weekStart, today: wednesday, me: 'Kam' }).day).toBe(2)
   })
 
@@ -27,7 +27,7 @@ describe('defaultPlanEntry', () => {
   })
 
   it('assigns to the first member when nobody has picked who they are', () => {
-    expect(defaultPlanEntry({ entries: [], weekStart, today: wednesday, me: null }).assignedTo).toBe('Andreas')
+    expect(defaultPlanEntry({ entries: [], weekStart, today: wednesday, me: null }).assignedTo).toBe('Kam')
   })
 
   it('starts from Monday when the week being planned is not this one', () => {
