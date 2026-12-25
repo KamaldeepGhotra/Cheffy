@@ -6,7 +6,6 @@ from fastapi.testclient import TestClient
 from app.db import get_db
 from app.main import app
 from app.models import Ingredient, InventoryItem, MealPlanEntry, Recipe, RecipeIngredient
-from app.recipe_ranking import missing_ingredients
 
 
 @pytest.fixture()
@@ -194,7 +193,8 @@ def test_ranking_groceries_and_cooking_agree(client, db_session):
     on_hand = [("cilantro", 1, "bunch"), ("chicken", 400, "g"), ("onion", 1, "each")]
     entry_id = seed(db_session, needed, on_hand)
 
-    missing = missing_ingredients([name for name, _, _ in needed], [name for name, _, _ in on_hand])
+    recipe_id = db_session.get(MealPlanEntry, entry_id).recipe_id
+    missing = client.get(f"/recipes/{recipe_id}", params={"household_id": "roommates"}).json()["missing"]
     listed = client.get("/grocery-list", params={"household_id": "roommates", "week_start": "2026-09-07"}).json()
 
     assert missing == ["chicken stock", "green onion"]

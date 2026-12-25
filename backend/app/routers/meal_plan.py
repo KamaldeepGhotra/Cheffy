@@ -3,7 +3,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.cooking import deduct_stock, restore_stock
 from app.db import get_db
-from app.models import MealPlanEntry, Recipe
+from app.models import MealPlanEntry
+from app.routers.recipes import get_recipe_or_404
 from app.schemas import CookResult, MealPlanEntryCreate, MealPlanEntryOut, MealPlanEntryUpdate
 
 router = APIRouter(prefix="/meal-plan", tags=["meal-plan"])
@@ -42,8 +43,7 @@ def get_week(household_id: str, week_start: date, db: Session = Depends(get_db))
 
 @router.post("", response_model=MealPlanEntryOut, status_code=201)
 def add_entry(payload: MealPlanEntryCreate, db: Session = Depends(get_db)):
-    if not db.query(Recipe).filter_by(id=payload.recipe_id).first():
-        raise HTTPException(status_code=404, detail="Recipe not found")
+    get_recipe_or_404(db, payload.recipe_id, payload.household_id)
     entry = MealPlanEntry(**payload.model_dump())
     db.add(entry)
     db.commit()

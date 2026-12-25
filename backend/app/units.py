@@ -28,7 +28,7 @@ _ALIAS_TO_UNIT = {alias: unit for unit, aliases in CANONICAL_UNITS.items() for a
 
 def normalize_unit(raw: str | None) -> str:
     # Unlike the frontend, an unknown unit is kept as typed (lowercased) rather than
-    # collapsed to "each", so Gemini's "pinch" or "leaves" stay visible in the data.
+    # collapsed to "each", so a recipe's "pinch" or "leaves" stay visible in the data.
     token = (raw or "").strip().lower().rstrip(".")
     if not token:
         return DEFAULT_UNIT

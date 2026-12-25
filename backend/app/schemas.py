@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field, model_validator
 from datetime import date, datetime
 
@@ -39,66 +41,63 @@ class InventoryItemOut(BaseModel):
         from_attributes = True
 
 
-class RecipeSearchRequest(BaseModel):
-    query: str
-    household_id: str | None = None
-    count: int = Field(default=3, ge=1, le=6)
+class RecipeCard(BaseModel):
+    id: int
+    name: str
+    kind: str
+    minutes: int | None
+    servings: int
+    # True when the source didn't say, so the app shows "about 4".
+    servings_estimated: bool
+    calories: float | None
+    protein: float | None
+    # What isn't in the kitchen, without staples like salt and oil.
+    missing: list[str]
+    uses: int
+    mine: bool
+
+
+class RecipeResults(BaseModel):
+    results: list[RecipeCard]
+    total: int
+
+
+class RecipeHome(BaseModel):
+    cook_now: list[RecipeCard]
+    small_shop: list[RecipeCard]
+    # Only filled while the kitchen is empty.
+    starter: list[RecipeCard]
+    mine: list[RecipeCard]
 
 
 class RecipeIngredientOut(BaseModel):
     ingredient_id: int
     ingredient_name: str
-    quantity: float
-    unit: str
+    quantity: float | None
+    unit: str | None
+    raw_text: str
+    status: Literal["have", "missing", "staple"]
+    # Other kinds of the same thing on hand, like thighs when the recipe wants breasts.
+    related: list[str]
 
 
 class RecipeOut(BaseModel):
     id: int
     name: str
+    kind: str
+    minutes: int | None
     servings: int
-    instructions: str
+    servings_estimated: bool
     calories: float | None
     protein: float | None
     fat: float | None
     carbs: float | None
+    source_name: str | None
+    source_url: str | None
+    steps: list[str]
     ingredients: list[RecipeIngredientOut]
-
-
-class RankedRecipeOut(RecipeOut):
-    match_percentage: float
-    missing_ingredients: list[str]
-
-
-class CandidateIngredient(BaseModel):
-    name: str
-    prep: str = ""
-    quantity: float
-    unit: str
-
-
-# A search result. Scored against inventory but not saved, so it has no id until
-# the client posts it back to POST /recipes.
-class RecipeCandidate(BaseModel):
-    name: str
-    servings: int
-    instructions: str
-    ingredients: list[CandidateIngredient]
-    calories: float | None = None
-    protein: float | None = None
-    fat: float | None = None
-    carbs: float | None = None
-    match_percentage: float
-    missing_ingredients: list[str]
-
-
-class RecipeSaveRequest(BaseModel):
-    candidate: RecipeCandidate
-    household_id: str | None = None
-
-
-class RecipeSuggestRequest(BaseModel):
-    household_id: str
-    count: int = Field(default=3, ge=1, le=6)
+    missing: list[str]
+    mine: bool
 
 
 class GroceryListRequest(BaseModel):

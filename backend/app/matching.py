@@ -1,4 +1,5 @@
 import re
+from collections.abc import Iterable
 from functools import lru_cache
 
 from rapidfuzz import fuzz
@@ -121,16 +122,18 @@ def _normalize(name: str) -> str:
     return normalize_ingredient_name(name)
 
 
-def find_ingredient_matches(db: Session, name: str, limit: int = 5) -> list[tuple[Ingredient, float]]:
+def rank_by_name(candidates: Iterable[Ingredient], name: str) -> list[tuple[Ingredient, float]]:
     normalized = _normalize(name)
-    candidates = db.query(Ingredient).all()
-
     scored = [
         (candidate, fuzz.token_sort_ratio(normalized, _normalize(candidate.name)))
         for candidate in candidates
     ]
     scored.sort(key=lambda pair: pair[1], reverse=True)
-    return scored[:limit]
+    return scored
+
+
+def find_ingredient_matches(db: Session, name: str, limit: int = 5) -> list[tuple[Ingredient, float]]:
+    return rank_by_name(db.query(Ingredient), name)[:limit]
 
 
 def resolve_or_create_ingredient(
