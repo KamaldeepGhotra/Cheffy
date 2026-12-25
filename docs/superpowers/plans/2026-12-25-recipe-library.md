@@ -129,7 +129,7 @@
 
 - [ ] **Step 1:** Fetch tests with a fake resolver and transport: loopback, private, link-local, IPv6 and IPv4-mapped addresses refused; a public page redirecting to a private one refused; a fourth redirect, 2 MB plus one byte, a non-HTML type, another port and a slow server refused; the connection uses the address that was checked.
 - [ ] **Step 2:** Reading tests: a plain object, a list, `@graph`, `HowToStep` and `HowToSection`, yields of "4 servings", `["4", "4 servings"]` and none, durations like `PT1H30M`, broken JSON, no recipe, and HTML inside text turned into plain text. `read_line`: "1 1/2 cups rice", "½ tsp salt", "2-3 carrots, sliced", "500g beef", "salt to taste".
-- [ ] **Step 3:** Run. Expected: FAIL. Implement with the standard library and the existing `httpx`. Move `httpx` out of the test-only group in `requirements.txt`. Run. Expected: PASS. Commit: `Read recipes from links safely`.
+- [ ] **Step 3:** Run. Expected: FAIL. Implement with the standard library and the existing `httpx`. Run. Expected: PASS. Commit: `Read recipes from links safely`.
 
 ### Task 9: Add, edit and delete your recipes
 
