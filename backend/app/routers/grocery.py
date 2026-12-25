@@ -6,13 +6,10 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import InventoryItem, MealPlanEntry, Recipe
 from app.schemas import GroceryListRequest, GroceryListResponse, GroceryLine, StockNote
-from app.units import from_base, normalize_unit, to_base
+from app.units import ENOUGH, from_base, normalize_unit, to_base
 
 router = APIRouter(tags=["grocery"])
 
-
-# Stock this close to the need counts as enough, so unit rounding never says "buy 2 g".
-ENOUGH = 0.99
 
 # (ingredient id, kind of unit); amounts are in that kind's base unit.
 StockKey = tuple[int, str]

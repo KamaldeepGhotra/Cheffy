@@ -150,3 +150,19 @@ def test_servings_are_locked_while_cooked(client, db_session):
     assert client.patch(f"/meal-plan/{entry_id}", json={"day": 2}).status_code == 200
     client.delete(f"/meal-plan/{entry_id}/cook")
     assert client.patch(f"/meal-plan/{entry_id}", json={"servings": 2}).status_code == 200
+
+
+def test_shortfall_within_one_percent_is_not_reported(client, db_session):
+    # The grocery list calls 2 lb enough for 910 g, so cooking must not ask about the pack.
+    entry_id = seed(db_session, [("chicken", 910, "g")], [("chicken", 2, "lb"), ("chicken", 1, "pack")])
+    assert client.post(f"/meal-plan/{entry_id}/cook").json()["check"] == []
+
+
+def test_leftover_sliver_is_used_up_and_undo_still_restores_it(client, db_session):
+    # 2 lb is 907.18 g; the leftover 0.18 g would show as "0 lb".
+    entry_id = seed(db_session, [("chicken", 907, "g")], [("chicken", 2, "lb")])
+    before = stock(db_session)
+    client.post(f"/meal-plan/{entry_id}/cook")
+    assert stock(db_session) == []
+    client.delete(f"/meal-plan/{entry_id}/cook")
+    assert stock(db_session) == before

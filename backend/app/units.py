@@ -49,6 +49,10 @@ _FACTORS: dict[str, tuple[str, float]] = {
 }
 
 
+# Stock this close to the need counts as enough, so unit rounding never says "buy 2 g".
+ENOUGH = 0.99
+
+
 def to_base(quantity: float, unit: str) -> tuple[str, float]:
     """Grams or millilitres when the unit has them; otherwise the unit is its own kind."""
     unit = normalize_unit(unit)

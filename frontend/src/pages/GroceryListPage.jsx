@@ -44,7 +44,8 @@ export default function GroceryListPage({ weekStart, onWeekChange }) {
   const [list, setList] = useState(null)
   const [loadError, setLoadError] = useState(null)
   const [actionError, setActionError] = useState(null)
-  const [busyKey, setBusyKey] = useState(null)
+  // Several lines can be saving at once; the week stays locked until all of them finish.
+  const [busyKeys, setBusyKeys] = useState(() => new Set())
   const [buyingAll, setBuyingAll] = useState(false)
   const [showHave, setShowHave] = useState(false)
 
@@ -76,7 +77,7 @@ export default function GroceryListPage({ weekStart, onWeekChange }) {
   // Move the line across immediately; a failure puts it back, so a slow network still feels responsive.
   async function buy(line) {
     setActionError(null)
-    setBusyKey(lineKey(line))
+    setBusyKeys((prev) => new Set(prev).add(lineKey(line)))
     setList((prev) => ({
       need: prev.need.filter((l) => lineKey(l) !== lineKey(line)),
       have: [...prev.have, line],
@@ -92,7 +93,7 @@ export default function GroceryListPage({ weekStart, onWeekChange }) {
       setList((prev) => ({ need: [line, ...prev.need], have: prev.have.filter((l) => lineKey(l) !== lineKey(line)) }))
       setActionError({ message: err.message, retry: () => buy(line) })
     } finally {
-      setBusyKey(null)
+      setBusyKeys((prev) => new Set([...prev].filter((key) => key !== lineKey(line))))
     }
   }
 
@@ -109,7 +110,7 @@ export default function GroceryListPage({ weekStart, onWeekChange }) {
     <div>
       <h2>Grocery List</h2>
       {/* Locked while checking things off, so a failed line can't be put back on another week. */}
-      <fieldset className="week-lock" disabled={buyingAll || busyKey !== null}>
+      <fieldset className="week-lock" disabled={buyingAll || busyKeys.size > 0}>
         <WeekNav weekStart={weekStart} onChange={onWeekChange} />
       </fieldset>
 
@@ -146,7 +147,7 @@ export default function GroceryListPage({ weekStart, onWeekChange }) {
               type="button"
               className="btn btn-primary"
               onClick={buyEverything}
-              disabled={buyingAll || busyKey !== null}
+              disabled={buyingAll || busyKeys.size > 0}
             >
               {buyingAll ? 'Adding…' : 'Bought everything'}
             </button>
@@ -157,7 +158,7 @@ export default function GroceryListPage({ weekStart, onWeekChange }) {
                 key={lineKey(line)}
                 line={line}
                 checked={false}
-                busy={busyKey === lineKey(line)}
+                busy={busyKeys.has(lineKey(line))}
                 onBuy={() => buy(line)}
               />
             ))}

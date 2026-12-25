@@ -421,6 +421,8 @@ Local development signs in against the real Supabase project while data stays in
 - **Supabase pauses idle free projects** after 7 days, which would take the demo down. Regular use prevents it.
 - **Someone could script demo sign-ins.** Supabase limits anonymous sign-ins per IP address, and the global AI cap bounds the cost, though using it up would also block real kitchens until midnight UTC.
 
+- **Two people changing stock at the same moment can lose one change on Postgres.** Cooking, undo, adding and editing all read a quantity and then write it. SQLite is not affected. **This must be fixed before hosting:** lock the caller's `households` row at the start of every request that changes inventory, and test it against a real Postgres.
+
 ## 17. Calls made while writing, for Kam to check
 
 1. Bringing your things also brings the meal plan. We had only discussed inventory and recipes, but dropping the plan would lose data.

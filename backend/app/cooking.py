@@ -3,7 +3,7 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from app.models import InventoryItem, MealPlanEntry
-from app.units import from_base, to_base
+from app.units import ENOUGH, from_base, to_base
 
 # Below this a row is empty; what is left is float noise.
 EMPTY = 1e-6
@@ -20,7 +20,10 @@ def deduct_stock(db: Session, entry: MealPlanEntry) -> tuple[list[dict], list[st
     check: list[str] = []
 
     for ri in entry.recipe.ingredients:
-        kind, remaining = to_base(ri.quantity * scale, ri.unit)
+        kind, needed = to_base(ri.quantity * scale, ri.unit)
+        remaining = needed
+        # Too little to matter, the same margin the grocery list allows.
+        margin = needed * (1 - ENOUGH)
         rows = (
             db.query(InventoryItem)
             .filter_by(household_id=entry.household_id, ingredient_id=ri.ingredient_id)
@@ -36,7 +39,8 @@ def deduct_stock(db: Session, entry: MealPlanEntry) -> tuple[list[dict], list[st
             if remaining <= EMPTY:
                 continue
             # Emptying a row takes its stored quantity, so undo restores it without rounding.
-            taken = row.quantity if available <= remaining else from_base(remaining, row.unit)
+            # A sliver left behind would show as "0 lb", so it goes too.
+            taken = row.quantity if available - remaining <= margin else from_base(remaining, row.unit)
             remaining -= min(available, remaining)
             deductions.append({
                 "ingredient_id": row.ingredient_id,
@@ -49,7 +53,7 @@ def deduct_stock(db: Session, entry: MealPlanEntry) -> tuple[list[dict], list[st
                 db.delete(row)
         # The session does not autoflush, and a recipe can list one ingredient twice.
         db.flush()
-        if remaining > EMPTY and uncomparable and ri.ingredient.name not in check:
+        if remaining > margin and uncomparable and ri.ingredient.name not in check:
             check.append(ri.ingredient.name)
 
     return deductions, check

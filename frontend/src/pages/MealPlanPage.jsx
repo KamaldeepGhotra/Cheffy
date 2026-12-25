@@ -53,6 +53,7 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
   const [actionError, setActionError] = useState(null)
   const [recipes, setRecipes] = useState([])
   const [adding, setAdding] = useState(null)
+  const [savingAdd, setSavingAdd] = useState(false)
   const [selectedId, setSelectedId] = useState(null)
   const [busyId, setBusyId] = useState(null)
   const [toCheck, setToCheck] = useState([])
@@ -156,13 +157,19 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
     }
   }
 
+  // Moving a planned meal keeps the portions already chosen for it.
+  function defaultServings(recipeId) {
+    const recipe = recipes.find((r) => r.id === Number(recipeId))
+    return plannedMatch(recipeId)?.servings ?? recipe?.servings ?? 1
+  }
+
   function startAdding(day) {
-    setAdding({ day, recipeId: recipes[0]?.id ?? '', assignedTo: getMe() ?? MEMBERS[0], servings: recipes[0]?.servings ?? 1 })
+    const recipeId = recipes[0]?.id ?? ''
+    setAdding({ day, recipeId, assignedTo: getMe() ?? MEMBERS[0], servings: defaultServings(recipeId) })
   }
 
   function pickRecipe(recipeId) {
-    const recipe = recipes.find((r) => r.id === Number(recipeId))
-    setAdding({ ...adding, recipeId, servings: recipe?.servings ?? 1 })
+    setAdding({ ...adding, recipeId, servings: defaultServings(recipeId) })
   }
 
   // A recipe sitting in the tray is already an entry for this week. Adding it again would
@@ -173,7 +180,7 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
 
   async function submitAdd(e) {
     e.preventDefault()
-    if (!adding?.recipeId) return
+    if (!adding?.recipeId || savingAdd) return
 
     const existing = plannedMatch(adding.recipeId)
     if (existing) {
@@ -184,6 +191,7 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
     }
 
     setActionError(null)
+    setSavingAdd(true)
     try {
       const created = await addMealPlanEntry({
         householdId: HOUSEHOLD_ID,
@@ -198,6 +206,8 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
       setAdding(null)
     } catch (err) {
       setActionError(err.message)
+    } finally {
+      setSavingAdd(false)
     }
   }
 
@@ -312,8 +322,8 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
                   {MEMBERS.map((m) => <option key={m} value={m}>{m}</option>)}
                 </select>
                 <input type="number" min="1" value={adding.servings} onChange={(e) => setAdding({ ...adding, servings: e.target.value })} aria-label="Servings" />
-                <button className="btn btn-primary" type="submit">
-                  {plannedMatch(adding.recipeId) ? 'Move it here' : 'Add'}
+                <button className="btn btn-primary" type="submit" disabled={savingAdd}>
+                  {savingAdd ? 'Adding…' : plannedMatch(adding.recipeId) ? 'Move it here' : 'Add'}
                 </button>
                 <button type="button" className="btn" onClick={() => setAdding(null)}>Cancel</button>
                 {plannedMatch(adding.recipeId) && (
