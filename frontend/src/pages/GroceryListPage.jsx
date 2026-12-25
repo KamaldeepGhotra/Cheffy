@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { addInventoryItem, getWeekGroceryList } from '../api.js'
+import WeekNav from '../components/WeekNav.jsx'
 import { startOfWeek, toISODate } from '../week.js'
 import './grocery.css'
 
@@ -27,6 +28,11 @@ function GroceryRow({ line, checked, busy, onBuy }) {
         <span className="grocery-text">
           <span className="grocery-name">{line.ingredient_name}</span>
           {line.recipes.length > 0 && <span className="muted grocery-for">for {line.recipes.join(', ')}</span>}
+          {!checked && line.also_have.length > 0 && (
+            <span className="grocery-note">
+              you have {line.also_have.map((s) => `${formatQuantity(s.quantity)} ${s.unit}`).join(', ')}
+            </span>
+          )}
         </span>
       </button>
       <span className="muted grocery-qty">{formatQuantity(line.needed)} {line.unit}</span>
@@ -34,7 +40,7 @@ function GroceryRow({ line, checked, busy, onBuy }) {
   )
 }
 
-export default function GroceryListPage() {
+export default function GroceryListPage({ weekStart, onWeekChange }) {
   const [list, setList] = useState(null)
   const [loadError, setLoadError] = useState(null)
   const [actionError, setActionError] = useState(null)
@@ -42,20 +48,30 @@ export default function GroceryListPage() {
   const [buyingAll, setBuyingAll] = useState(false)
   const [showHave, setShowHave] = useState(false)
 
-  const weekStart = toISODate(startOfWeek(new Date()))
+  const weekKey = toISODate(weekStart)
+  // The week on screen now. A slow answer for a week already left must not land on this one.
+  const shownWeek = useRef(weekKey)
+  shownWeek.current = weekKey
 
   async function load() {
     setLoadError(null)
     try {
-      setList(await getWeekGroceryList({ householdId: HOUSEHOLD_ID, weekStart }))
+      const loaded = await getWeekGroceryList({
+        householdId: HOUSEHOLD_ID,
+        weekStart: weekKey,
+        currentWeek: toISODate(startOfWeek(new Date())),
+      })
+      if (shownWeek.current === weekKey) setList(loaded)
     } catch (err) {
-      setLoadError(err.message)
+      if (shownWeek.current === weekKey) setLoadError(err.message)
     }
   }
 
   useEffect(() => {
+    setList(null)
+    setActionError(null)
     load()
-  }, [])
+  }, [weekKey])
 
   // Move the line across immediately; a failure puts it back, so a slow network still feels responsive.
   async function buy(line) {
@@ -93,6 +109,10 @@ export default function GroceryListPage() {
   return (
     <div>
       <h2>Grocery List</h2>
+      {/* Locked while checking things off, so a failed line can't be put back on another week. */}
+      <fieldset className="week-lock" disabled={buyingAll || busyKey !== null}>
+        <WeekNav weekStart={weekStart} onChange={onWeekChange} />
+      </fieldset>
 
       {loadError && (
         <div className="banner-error">
@@ -116,7 +136,7 @@ export default function GroceryListPage() {
       )}
 
       {list && list.need.length === 0 && list.have.length === 0 && (
-        <p className="empty">Nothing to buy — plan some meals on the Recipes tab.</p>
+        <p className="empty">Nothing to buy for this week. Plan some meals on the Recipes tab.</p>
       )}
 
       {list && list.need.length > 0 && (
@@ -147,7 +167,7 @@ export default function GroceryListPage() {
       )}
 
       {list && list.need.length === 0 && list.have.length > 0 && (
-        <p className="empty">You have everything for this week's meals.</p>
+        <p className="empty">You have everything for these meals.</p>
       )}
 
       {list && list.have.length > 0 && (

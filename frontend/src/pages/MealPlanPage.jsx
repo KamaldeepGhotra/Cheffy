@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   addMealPlanEntry,
   deleteMealPlanEntry,
@@ -6,7 +6,8 @@ import {
   listRecipes,
   updateMealPlanEntry,
 } from '../api.js'
-import { DAY_NAMES, dayOfWeek, formatDay, shiftWeeks, startOfWeek, toISODate } from '../week.js'
+import WeekNav from '../components/WeekNav.jsx'
+import { DAY_NAMES, dayOfWeek, formatDay, toISODate } from '../week.js'
 import { MEMBERS, getMe } from '../me.js'
 import './plan.css'
 
@@ -20,8 +21,7 @@ function servingsLabel(count) {
   return `${count} ${count === 1 ? 'serving' : 'servings'}`
 }
 
-export default function MealPlanPage() {
-  const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()))
+export default function MealPlanPage({ weekStart, onWeekChange }) {
   const [entries, setEntries] = useState(null)
   const [loadError, setLoadError] = useState(null)
   const [actionError, setActionError] = useState(null)
@@ -31,15 +31,19 @@ export default function MealPlanPage() {
   const [busyId, setBusyId] = useState(null)
 
   const weekKey = toISODate(weekStart)
+  // The week on screen now. A slow answer for a week already left must not land on this one.
+  const shownWeek = useRef(weekKey)
+  shownWeek.current = weekKey
   const planned = (entries ?? []).filter((e) => e.day == null)
   const selected = planned.find((e) => e.id === selectedId) ?? null
 
   async function refresh() {
     setLoadError(null)
     try {
-      setEntries(await getMealPlan(HOUSEHOLD_ID, weekKey))
+      const loaded = await getMealPlan(HOUSEHOLD_ID, weekKey)
+      if (shownWeek.current === weekKey) setEntries(loaded)
     } catch (err) {
-      setLoadError(err.message)
+      if (shownWeek.current === weekKey) setLoadError(err.message)
     }
   }
 
@@ -132,11 +136,8 @@ export default function MealPlanPage() {
 
   return (
     <div>
-      <div className="week-nav">
-        <button type="button" className="btn btn-ghost" onClick={() => setWeekStart(shiftWeeks(weekStart, -1))} aria-label="Previous week">‹</button>
-        <h2>Week of {formatDay(weekStart)}</h2>
-        <button type="button" className="btn btn-ghost" onClick={() => setWeekStart(shiftWeeks(weekStart, 1))} aria-label="Next week">›</button>
-      </div>
+      <h2>Meal Plan</h2>
+      <WeekNav weekStart={weekStart} onChange={onWeekChange} />
 
       {loadError && (
         <div className="banner-error">

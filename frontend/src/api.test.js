@@ -1,5 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { addInventoryItem, deleteInventoryItem, listInventory, searchRecipeCandidates, updateMealPlanEntry } from './api.js'
+import {
+  addInventoryItem,
+  cookMealPlanEntry,
+  deleteInventoryItem,
+  getWeekGroceryList,
+  listInventory,
+  searchRecipeCandidates,
+  uncookMealPlanEntry,
+  updateInventoryItem,
+  updateMealPlanEntry,
+} from './api.js'
 
 function respond(status, body, statusText = '') {
   return {
@@ -93,5 +103,40 @@ describe('request helper', () => {
     expect(url).toBe('http://localhost:8000/meal-plan/7')
     expect(init.method).toBe('PATCH')
     expect(JSON.parse(init.body)).toEqual({ day: null })
+  })
+})
+
+describe('weekly loop endpoints', () => {
+  function stub(body = {}) {
+    const fetchMock = vi.fn().mockResolvedValue(respond(200, body))
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  it('sends the current week with the grocery list', async () => {
+    const fetchMock = stub()
+    await getWeekGroceryList({ householdId: 'h', weekStart: '2027-01-04', currentWeek: '2026-12-28' })
+    expect(fetchMock.mock.calls[0][0]).toMatch(
+      /\/grocery-list\?household_id=h&week_start=2027-01-04&current_week=2026-12-28$/,
+    )
+  })
+
+  it('cooks and undoes on the same path', async () => {
+    const fetchMock = stub()
+    await cookMealPlanEntry(7)
+    await uncookMealPlanEntry(7)
+    expect(fetchMock.mock.calls.map(([url, init]) => [url.replace(/^.*8000/, ''), init.method])).toEqual([
+      ['/meal-plan/7/cook', 'POST'],
+      ['/meal-plan/7/cook', 'DELETE'],
+    ])
+  })
+
+  it('patches an inventory amount', async () => {
+    const fetchMock = stub()
+    await updateInventoryItem(3, { quantity: 2, unit: 'lb' })
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toMatch(/\/inventory\/3$/)
+    expect(init.method).toBe('PATCH')
+    expect(JSON.parse(init.body)).toEqual({ quantity: 2, unit: 'lb' })
   })
 })

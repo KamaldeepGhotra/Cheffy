@@ -41,6 +41,11 @@ export async function deleteInventoryItem(itemId) {
   return request(`/inventory/${itemId}`, { method: 'DELETE' })
 }
 
+// Fields left out are left alone. The row can merge into another one with the same unit.
+export async function updateInventoryItem(itemId, fields) {
+  return request(`/inventory/${itemId}`, { method: 'PATCH', body: fields })
+}
+
 export async function listRecipes(householdId) {
   const params = new URLSearchParams({ household_id: householdId })
   return request(`/recipes?${params}`)
@@ -74,6 +79,15 @@ export async function updateMealPlanEntry(entryId, fields) {
   return request(`/meal-plan/${entryId}`, { method: 'PATCH', body: fields })
 }
 
+// Takes the meal's ingredients out of inventory. `check` lists what couldn't be converted.
+export async function cookMealPlanEntry(entryId) {
+  return request(`/meal-plan/${entryId}/cook`, { method: 'POST' })
+}
+
+export async function uncookMealPlanEntry(entryId) {
+  return request(`/meal-plan/${entryId}/cook`, { method: 'DELETE' })
+}
+
 // Returns several candidates scored against the household's inventory. Saves nothing —
 // the caller passes the one the user picks to saveRecipe.
 export async function searchRecipeCandidates({ householdId, query, count = 3 }) {
@@ -91,8 +105,13 @@ export async function suggestRecipes({ householdId, count = 3 }) {
   return request('/recipes/suggest', { method: 'POST', body: { household_id: householdId, count } })
 }
 
-// The week's shopping list, derived from every meal planned or scheduled for it.
-export async function getWeekGroceryList({ householdId, weekStart }) {
-  const params = new URLSearchParams({ household_id: householdId, week_start: weekStart })
+// The week's shopping list, derived from every uncooked meal planned or scheduled for it.
+// currentWeek lets the server set stock aside for meals that come before weekStart.
+export async function getWeekGroceryList({ householdId, weekStart, currentWeek }) {
+  const params = new URLSearchParams({
+    household_id: householdId,
+    week_start: weekStart,
+    current_week: currentWeek,
+  })
   return request(`/grocery-list?${params}`)
 }
