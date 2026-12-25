@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.auth import User, current_household, current_user, locked_household
 from app.db import get_db
 from app.library import index
+from app.limits import spend
 from app.matching import canonical, is_staple, normalize_ingredient_name, related, resolve_or_create_ingredient
 from app.models import Household, MealPlanEntry, Recipe, RecipeIngredient
 from app.recipe_import import draft_line, read_line, read_recipe
@@ -122,10 +123,15 @@ def get_recipe(
 NUTRIENTS = ("calories", "protein", "fat", "carbs")
 
 
+# Takes the user rather than the kitchen, so no database connection waits for a slow page.
 @router.post("/preview", response_model=Draft)
 def preview_recipe(payload: RecipePreviewRequest, user: User = Depends(current_user)):
     if payload.url is None:
         return Draft(ingredients=[draft_line(text) for text in payload.ingredients])
+    spend(
+        [(f"links:{user.id}", 5 if user.is_anonymous else 20), ("links", 200)],
+        "Too many links for now. Try again in an hour, or type the recipe in.",
+    )
     try:
         page = fetch_page(payload.url)
     except FetchError as exc:

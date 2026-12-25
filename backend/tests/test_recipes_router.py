@@ -312,3 +312,29 @@ def test_a_guessed_number_of_servings_stays_a_guess_until_changed(client, db_ses
     copy = edit(client, guessed.id, servings=4).json()
     assert copy["servings_estimated"] is True
     assert edit(client, copy["id"], servings=6).json()["servings_estimated"] is False
+
+
+TOO_MANY = "Too many links for now. Try again in an hour, or type the recipe in."
+
+
+def read_link(client):
+    return client.post("/recipes/preview", json={"url": "https://x.test/soup"})
+
+
+def test_reading_links_is_limited_per_person(client, client_for, monkeypatch):
+    monkeypatch.setattr("app.routers.recipes.fetch_page", lambda url: "<p>Hi</p>")
+    assert {read_link(client).status_code for _ in range(20)} == {422}
+    refused = read_link(client)
+    assert (refused.status_code, refused.json()["detail"]) == (429, TOO_MANY)
+    assert read_link(client_for("sam")).status_code == 422
+    # Typed lines fetch nothing.
+    assert client.post("/recipes/preview", json={"ingredients": ["1 egg"]}).status_code == 200
+
+    demo = client_for("visitor", is_anonymous=True)
+    assert [read_link(demo).status_code for _ in range(6)] == [422] * 5 + [429]
+
+
+def test_reading_links_is_limited_overall(client_for, monkeypatch):
+    monkeypatch.setattr("app.routers.recipes.fetch_page", lambda url: "<p>Hi</p>")
+    answers = [read_link(client_for(f"person-{number % 11}")).status_code for number in range(201)]
+    assert answers == [422] * 200 + [429]

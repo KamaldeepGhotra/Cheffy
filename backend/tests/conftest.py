@@ -14,7 +14,7 @@ from sqlalchemy.pool import StaticPool
 from app.kitchens import create_household
 from app.library import index
 from app.models import Profile
-from app import auth
+from app import auth, limits
 from app.db import Base, get_db
 from app.main import app
 from app import models  # noqa: F401 ensures models are registered on Base
@@ -34,6 +34,11 @@ def db_session():
         yield session
     finally:
         session.close()
+
+
+@pytest.fixture(autouse=True)
+def fresh_limits():
+    limits.reset()
 
 
 @pytest.fixture(autouse=True)
