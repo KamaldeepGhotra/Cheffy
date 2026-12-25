@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { addMealPlanEntry, deleteMealPlanEntry, getMealPlan, getRecipeHome, searchRecipes } from '../api.js'
+import RecipeForm from '../components/RecipeForm.jsx'
 import RecipeSheet from '../components/RecipeSheet.jsx'
 import WeekNav from '../components/WeekNav.jsx'
 import { plannedEntry } from '../planState.js'
@@ -120,6 +121,8 @@ export default function RecipesPage({ weekStart, onWeekChange }) {
   const [searchError, setSearchError] = useState(null)
   const [loadingMore, setLoadingMore] = useState(false)
   const [open, setOpen] = useState(null)
+  // The form on screen: {} to add a recipe, { recipe } to edit one.
+  const [form, setForm] = useState(null)
   // This week's meals from the server, null until loaded. "Planned" is always read from here.
   const [entries, setEntries] = useState(null)
   const [planError, setPlanError] = useState(null)
@@ -238,6 +241,26 @@ export default function RecipesPage({ weekStart, onWeekChange }) {
     }
   }
 
+  // A saved or deleted recipe can change every list, so both are read again.
+  function refreshLists() {
+    loadHome()
+    if (searching) {
+      latestSearch.current += 1
+      runSearch(1)
+    }
+  }
+
+  function saved(recipe) {
+    setForm(null)
+    setOpen(recipe)
+    refreshLists()
+  }
+
+  function deleted() {
+    setOpen(null)
+    refreshLists()
+  }
+
   const closeSheet = useCallback(() => setOpen(null), [])
 
   const errors = [
@@ -249,7 +272,10 @@ export default function RecipesPage({ weekStart, onWeekChange }) {
 
   return (
     <div>
-      <h2>Recipes</h2>
+      <div className="page-head">
+        <h2>Recipes</h2>
+        <button type="button" className="btn" onClick={() => setForm({})}>+ Add recipe</button>
+      </div>
       <div className="input-row search-row">
         <input
           type="search"
@@ -317,8 +343,16 @@ export default function RecipesPage({ weekStart, onWeekChange }) {
           busy={planningId === open.id}
           onPlan={() => plan(open)}
           onUndo={() => undoPlan(open)}
+          onEdit={(recipe) => {
+            setOpen(null)
+            setForm({ recipe })
+          }}
+          onDeleted={deleted}
           onClose={closeSheet}
         />
+      )}
+      {form && (
+        <RecipeForm householdId={HOUSEHOLD_ID} recipe={form.recipe} onSaved={saved} onClose={() => setForm(null)} />
       )}
     </div>
   )

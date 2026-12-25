@@ -103,6 +103,20 @@ export async function getRecipe(householdId, recipeId) {
   return request(`/recipes/${recipeId}?${params}`)
 }
 
+// Reads a recipe from `url`, or ingredient lines someone typed. Saves nothing.
+export async function previewRecipe({ url, ingredients }) {
+  return request('/recipes/preview', { method: 'POST', body: { url, ingredients } })
+}
+
+export async function saveRecipe(recipe) {
+  return request('/recipes', { method: 'POST', body: recipe })
+}
+
+// Editing a library recipe returns this kitchen's own new copy.
+export async function updateRecipe(recipeId, recipe) {
+  return request(`/recipes/${recipeId}`, { method: 'PATCH', body: recipe })
+}
+
 export async function deleteRecipe(householdId, recipeId) {
   const params = new URLSearchParams({ household_id: householdId })
   return request(`/recipes/${recipeId}?${params}`, { method: 'DELETE' })

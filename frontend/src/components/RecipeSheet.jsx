@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getRecipe } from '../api.js'
+import { deleteRecipe, getRecipe } from '../api.js'
 import { cardMeta, nutritionText, stepTexts } from '../recipeText.js'
 
 const LICENCE_URL = 'https://creativecommons.org/licenses/by-sa/4.0/'
@@ -58,8 +58,50 @@ function Details({ recipe }) {
   )
 }
 
+// Deleting asks once more, in place.
+function OwnerActions({ householdId, recipe, onEdit, onDeleted }) {
+  const [asking, setAsking] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [error, setError] = useState(null)
+
+  async function remove() {
+    setError(null)
+    setDeleting(true)
+    try {
+      await deleteRecipe(householdId, recipe.id)
+      onDeleted()
+    } catch (err) {
+      setError(err.message)
+      setAsking(false)
+      setDeleting(false)
+    }
+  }
+
+  return (
+    <>
+      {error && <div className="banner-error" role="alert"><span>{error}</span></div>}
+      <div className="recipe-actions">
+        {asking ? (
+          <>
+            <span>Delete this recipe for good?</span>
+            <button type="button" className="btn" onClick={remove} disabled={deleting}>{deleting ? 'Deleting…' : 'Delete'}</button>
+            <button type="button" className="btn btn-ghost" onClick={() => setAsking(false)} disabled={deleting}>Keep it</button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="btn btn-ghost" onClick={() => onEdit(recipe)}>
+              {recipe.mine ? 'Edit' : 'Edit a copy'}
+            </button>
+            {recipe.mine && <button type="button" className="btn btn-ghost" onClick={() => setAsking(true)}>Delete</button>}
+          </>
+        )}
+      </div>
+    </>
+  )
+}
+
 // `card` is what the list already knows, so the title shows while the rest loads.
-export default function RecipeSheet({ householdId, card, planned, label, busy, disabled, onPlan, onUndo, onClose }) {
+export default function RecipeSheet({ householdId, card, planned, label, busy, disabled, onPlan, onUndo, onEdit, onDeleted, onClose }) {
   const [recipe, setRecipe] = useState(null)
   const [error, setError] = useState(null)
   const [attempt, setAttempt] = useState(0)
@@ -114,6 +156,7 @@ export default function RecipeSheet({ householdId, card, planned, label, busy, d
             </button>
           )}
         </div>
+        {recipe && <OwnerActions householdId={householdId} recipe={recipe} onEdit={onEdit} onDeleted={onDeleted} />}
       </div>
     </div>
   )

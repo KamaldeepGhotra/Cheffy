@@ -75,7 +75,7 @@ h2 { margin: var(--space-5) 0 var(--space-3); font-size: var(--text-lg); font-we
 h3 { margin: var(--space-4) 0 var(--space-2); font-size: var(--text-base); font-weight: 600; color: var(--text-muted); }
 p { margin: 0 0 var(--space-3); }
 ul { list-style: none; padding: 0; margin: 0; }
-button, input, select { font: inherit; color: inherit; letter-spacing: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
 .muted { color: var(--text-muted); }
 .meta { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--text-muted); }
 
@@ -163,7 +163,7 @@ button, input, select { font: inherit; color: inherit; letter-spacing: inherit; 
 }
 
 /* Controls */
-input, select {
+input, select, textarea {
   min-height: var(--tap);
   padding: 0 var(--space-3);
   border: 1px solid var(--border);
@@ -171,8 +171,8 @@ input, select {
   background: var(--surface);
   color: var(--text);
 }
-input::placeholder { color: var(--text-muted); }
-input:focus-visible, select:focus-visible, .btn:focus-visible, .chip:focus-visible, .seg-item:focus-visible {
+input::placeholder, textarea::placeholder { color: var(--text-muted); }
+input:focus-visible, select:focus-visible, textarea:focus-visible, .btn:focus-visible, .chip:focus-visible, .seg-item:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }

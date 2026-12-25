@@ -1,3 +1,5 @@
+export const KINDS = { meal: 'Meal', side: 'Side or sauce', bread: 'Bread', dessert: 'Dessert', drink: 'Drink' }
+
 export function missingText(names) {
   if (names.length === 0) return 'You have everything'
   const more = names.length - 3

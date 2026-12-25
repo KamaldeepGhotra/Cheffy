@@ -71,3 +71,19 @@
 
 /* Only the best two rows show by default; the rest are behind this. */
 .show-all { margin-top: var(--space-3); }
+
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+
+/* Add and edit form */
+.recipe-form { display: grid; gap: var(--space-3); margin-top: var(--space-3); }
+.recipe-form label { display: grid; gap: var(--space-1); min-width: 0; font-size: var(--text-sm); font-weight: 600; color: var(--text-muted); }
+/* 16px keeps phones from zooming in when a field is tapped. */
+.recipe-form input, .recipe-form select, .recipe-form textarea { width: 100%; min-width: 0; font-size: 16px; font-weight: 400; }
+.recipe-form textarea { padding: var(--space-3); resize: vertical; }
+.recipe-form .needs-attention { border-color: var(--warning); }
+.form-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.form-notice { margin: var(--space-2) 0 0; color: var(--warning); }
+.readings { font-size: var(--text-sm); }
+.readings summary { cursor: pointer; color: var(--text-muted); }
+.readings ul { margin: var(--space-1) 0 var(--space-2); }
+.readings-unclear { margin-bottom: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--warning); border-radius: var(--radius); }

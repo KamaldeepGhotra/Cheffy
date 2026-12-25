@@ -8,10 +8,13 @@ import {
   getRecipeHome,
   getWeekGroceryList,
   listInventory,
+  previewRecipe,
+  saveRecipe,
   searchRecipes,
   uncookMealPlanEntry,
   updateInventoryItem,
   updateMealPlanEntry,
+  updateRecipe,
 } from './api.js'
 
 function respond(status, body, statusText = '') {
@@ -170,6 +173,18 @@ describe('recipe library endpoints', () => {
       ['/recipes/home?household_id=h', undefined],
       ['/recipes/7?household_id=h', undefined],
       ['/recipes/7?household_id=h', 'DELETE'],
+    ])
+  })
+
+  it('previews, saves and edits with the body as given', async () => {
+    const calls = stub()
+    await previewRecipe({ url: 'https://x.test' })
+    await saveRecipe({ name: 'A' })
+    await updateRecipe(7, { name: 'B' })
+    expect(calls()).toEqual([
+      ['/recipes/preview', 'POST'],
+      ['/recipes', 'POST'],
+      ['/recipes/7', 'PATCH'],
     ])
   })
 })
