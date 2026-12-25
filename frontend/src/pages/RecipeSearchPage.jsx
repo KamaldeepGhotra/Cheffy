@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { addMealPlanEntry, deleteMealPlanEntry, listInventory, listRecipes, saveRecipe, searchRecipeCandidates, suggestRecipes } from '../api.js'
-import { startOfWeek, toISODate } from '../week.js'
+import { addMealPlanEntry, deleteMealPlanEntry, getMealPlan, listInventory, listRecipes, saveRecipe, searchRecipeCandidates, suggestRecipes } from '../api.js'
+import WeekNav from '../components/WeekNav.jsx'
+import { plannedEntry } from '../planState.js'
+import { planLabel, toISODate } from '../week.js'
 import './recipes.css'
 
 const HOUSEHOLD_ID = 'roommates'
@@ -131,7 +133,7 @@ function CandidateCard({ candidate, busy, disabled, onUse }) {
   )
 }
 
-function RecipeSheet({ recipe, plannedEntryId, busy, onPlan, onUndo, onClose }) {
+function RecipeSheet({ recipe, planned, label, busy, disabled, onPlan, onUndo, onClose }) {
   const missing = new Set(recipe.missing_ingredients)
   const need = recipe.ingredients.filter((item) => missing.has(item.ingredient_name))
   const have = recipe.ingredients.filter((item) => !missing.has(item.ingredient_name))
@@ -177,14 +179,14 @@ function RecipeSheet({ recipe, plannedEntryId, busy, onPlan, onUndo, onClose }) 
           {' per serving'}
         </p>
         <div className="recipe-actions">
-          {plannedEntryId ? (
+          {planned ? (
             <>
               <span className="badge badge-success">Planned ✓</span>
               <button type="button" className="btn btn-ghost" onClick={onUndo} disabled={busy}>Undo</button>
             </>
           ) : (
-            <button type="button" className="btn btn-primary" onClick={onPlan} disabled={busy}>
-              {busy ? 'Planning…' : 'Plan this week'}
+            <button type="button" className="btn btn-primary" onClick={onPlan} disabled={busy || disabled}>
+              {busy ? 'Planning…' : label}
             </button>
           )}
         </div>
@@ -193,7 +195,7 @@ function RecipeSheet({ recipe, plannedEntryId, busy, onPlan, onUndo, onClose }) 
   )
 }
 
-export default function RecipeSearchPage() {
+export default function RecipeSearchPage({ weekStart, onWeekChange }) {
   const [recipes, setRecipes] = useState(null)
   const [loadError, setLoadError] = useState(null)
   const [actionError, setActionError] = useState(null)
@@ -203,12 +205,19 @@ export default function RecipeSearchPage() {
   const [candidates, setCandidatesState] = useState(loadCandidates)
   const [savingIndex, setSavingIndex] = useState(null)
   const [openId, setOpenId] = useState(null)
-  const [planned, setPlanned] = useState({})
+  // This week's meals from the server, null until loaded. "Planned" is always read from here.
+  const [entries, setEntries] = useState(null)
+  const [planError, setPlanError] = useState(null)
   const [planningId, setPlanningId] = useState(null)
   const [expanded, setExpanded] = useState(false)
   // React StrictMode runs effects twice in dev; without this guard an empty library gets six suggestions.
   const autoSuggested = useRef(false)
   const gridRef = useRef(null)
+
+  const weekKey = toISODate(weekStart)
+  // The week on screen now. A slow answer for a week already left must not land on this one.
+  const shownWeek = useRef(weekKey)
+  shownWeek.current = weekKey
 
   // One writer, so what's on screen and what's in storage can't drift apart.
   function setCandidates(next) {
@@ -258,6 +267,21 @@ export default function RecipeSearchPage() {
     load()
   }, [])
 
+  async function loadPlan() {
+    setPlanError(null)
+    try {
+      const loaded = await getMealPlan(HOUSEHOLD_ID, weekKey)
+      if (shownWeek.current === weekKey) setEntries(loaded)
+    } catch (err) {
+      if (shownWeek.current === weekKey) setPlanError(err.message)
+    }
+  }
+
+  useEffect(() => {
+    setEntries(null)
+    loadPlan()
+  }, [weekKey])
+
   async function runSearch(text) {
     setActionError(null)
     setSearching(true)
@@ -294,34 +318,32 @@ export default function RecipeSearchPage() {
     if (text) runSearch(text)
   }
 
-  async function planThisWeek(recipe) {
+  async function plan(recipe) {
     setActionError(null)
     setPlanningId(recipe.id)
     try {
       const entry = await addMealPlanEntry({
         householdId: HOUSEHOLD_ID,
-        weekStart: toISODate(startOfWeek(new Date())),
+        weekStart: weekKey,
         recipeId: recipe.id,
-        servings: 1,
+        servings: recipe.servings,
       })
-      setPlanned((prev) => ({ ...prev, [recipe.id]: entry.id }))
+      if (shownWeek.current === weekKey) setEntries((prev) => [...(prev ?? []), entry])
     } catch (err) {
-      setActionError({ message: err.message, retry: () => planThisWeek(recipe) })
+      setActionError({ message: err.message, retry: () => plan(recipe) })
     } finally {
       setPlanningId(null)
     }
   }
 
   async function undoPlan(recipe) {
+    const entry = plannedEntry(entries ?? [], recipe.id)
+    if (!entry) return
     setActionError(null)
     setPlanningId(recipe.id)
     try {
-      await deleteMealPlanEntry(planned[recipe.id])
-      setPlanned((prev) => {
-        const next = { ...prev }
-        delete next[recipe.id]
-        return next
-      })
+      await deleteMealPlanEntry(entry.id)
+      setEntries((prev) => prev && prev.filter((e) => e.id !== entry.id))
     } catch (err) {
       setActionError({ message: err.message, retry: () => undoPlan(recipe) })
     } finally {
@@ -361,6 +383,14 @@ export default function RecipeSearchPage() {
           <button type="button" className="btn" onClick={actionError.retry}>Retry</button>
         </div>
       )}
+
+      {planError && (
+        <div className="banner-error">
+          <span>Couldn't load this week's plan: {planError}</span>
+          <button type="button" className="btn" onClick={loadPlan}>Retry</button>
+        </div>
+      )}
+      <WeekNav weekStart={weekStart} onChange={onWeekChange} />
 
       {candidates.length > 0 && (
         <>
@@ -418,9 +448,11 @@ export default function RecipeSearchPage() {
       {openRecipe && (
         <RecipeSheet
           recipe={openRecipe}
-          plannedEntryId={planned[openRecipe.id]}
+          planned={plannedEntry(entries ?? [], openRecipe.id) !== null}
+          label={planLabel(weekStart)}
+          disabled={entries === null}
           busy={planningId === openRecipe.id}
-          onPlan={() => planThisWeek(openRecipe)}
+          onPlan={() => plan(openRecipe)}
           onUndo={() => undoPlan(openRecipe)}
           onClose={() => setOpenId(null)}
         />
