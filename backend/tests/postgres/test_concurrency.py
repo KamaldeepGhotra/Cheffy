@@ -95,3 +95,58 @@ def test_two_recipes_with_the_same_new_names_in_opposite_order(pg):
     answers = together(lambda: save("kam", lines), lambda: save("olive", lines[::-1]))
     assert [answer.status_code for answer in answers] == [201, 201]
     assert pg.query(Ingredient).count() == len(words)
+
+
+def fill(db, household, name):
+    """One item and one planned recipe that belong to this kitchen."""
+    thing = Ingredient(name=name)
+    recipe = Recipe(name=name, instructions="x", household_id=household.id)
+    db.add_all([
+        InventoryItem(ingredient=thing, household_id=household.id, quantity=1, unit="each"),
+        MealPlanEntry(household_id=household.id, week_start=date(2026, 9, 7), recipe=recipe, servings=1),
+    ])
+    db.commit()
+
+
+def everything_is_somewhere(db, count):
+    db.rollback()
+    return [db.query(model).count() for model in (InventoryItem, Recipe, MealPlanEntry)] == [count] * 3
+
+
+def join(who, code, **body):
+    return sign_in(who).post("/households/join", json={"code": code, **body})
+
+
+def test_two_people_joining_each_other(pg):
+    for turn in range(5):
+        kam, olive = (make_kitchen(pg, f"{who}{turn}") for who in ("kam", "olive"))
+        fill(pg, kam, f"a{turn}")
+        fill(pg, olive, f"b{turn}")
+        kam_code, olive_code = kam.invite_code, olive.invite_code
+        pg.rollback()
+        answers = together(
+            lambda: join(f"kam{turn}", olive_code, bring_items=True),
+            lambda: join(f"olive{turn}", kam_code, bring_items=True))
+        assert sorted(answer.status_code for answer in answers) == [200, 404]
+        homes = {sign_in(f"{who}{turn}").get("/me").json()["kitchen"]["id"] for who in ("kam", "olive")}
+        assert len(homes) == 1
+        assert everything_is_somewhere(pg, 2 * (turn + 1))
+
+
+def test_someone_joins_you_while_you_join_another(pg):
+    for turn in range(5):
+        kam, olive, pat = (make_kitchen(pg, f"{who}{turn}") for who in ("kam", "olive", "pat"))
+        fill(pg, kam, f"a{turn}")
+        fill(pg, pat, f"b{turn}")
+        kam_id, kam_code, olive_code = kam.id, kam.invite_code, olive.invite_code
+        pg.rollback()
+        # Kam says to throw the old kitchen away, just as Pat moves in and brings things.
+        kams, pats = together(
+            lambda: join(f"kam{turn}", olive_code, bring_items=False),
+            lambda: join(f"pat{turn}", kam_code, bring_items=True))
+        assert (kams.status_code, pats.status_code) in ((409, 200), (200, 404))
+        pg.rollback()
+        pats_things = pg.query(Recipe).filter_by(name=f"b{turn}").one()
+        assert pats_things.household_id == sign_in(f"pat{turn}").get("/me").json()["kitchen"]["id"]
+        if kams.status_code == 409:
+            assert pg.query(Recipe).filter_by(name=f"a{turn}").one().household_id == kam_id

@@ -251,3 +251,14 @@ class MeOut(BaseModel):
     display_name: str
     is_demo: bool
     kitchen: KitchenOut
+
+
+class InvitePreview(BaseModel):
+    kitchen_name: str
+    member_names: list[str]
+
+
+class JoinRequest(BaseModel):
+    code: str = Field(max_length=50)
+    # Left out when there is nothing to bring, or the old kitchen is shared and keeps its things.
+    bring_items: bool | None = None
