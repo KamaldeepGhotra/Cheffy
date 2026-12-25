@@ -1,24 +1,45 @@
 # Accounts, Kitchens and Onboarding — Design
 
-**Status:** proposed, 2026-09-15. Builds on the MVP in [2026-09-11-mvp-plan.md](../plans/2026-09-11-mvp-plan.md), which this changes in several pinned contracts (§6).
+**Status:** revised and approved 2026-12-25. On hold until the recipe library is designed: that work removes Gemini, so §6.3 (AI limits) and the recipe tables in §4 need another look first. First proposed 2026-09-15. Builds on the MVP in [2026-09-11-mvp-plan.md](../plans/2026-09-11-mvp-plan.md) and follows the [weekly loop fixes](2026-12-25-weekly-loop-fixes-design.md).
+
+**What the revision changed:** everyone gets a kitchen automatically instead of choosing "create or join"; sign-in is Google only; invites are links; people can leave a kitchen; there is a no-login demo and a daily AI limit. Personal recipe lists, onboarding questions, preferences and the allergy guard (§7, §9, §10) move to a later release.
 
 ## 1. Why
 
-Cheffy currently has no users. Every page hardcodes `HOUSEHOLD_ID = 'roommates'`, the people in the app are a literal `MEMBERS = ['Andreas', 'Kam']`, and every endpoint trusts whatever `household_id` the browser sends. Once hosted, anyone with the URL could read and change anyone's kitchen — and the `DELETE`/`PATCH` routes act on any row id without checking whose it is.
+Cheffy has no users. Every page hardcodes `HOUSEHOLD_ID = 'roommates'`, the people are a literal `MEMBERS` list in `me.js`, and every endpoint trusts whatever `household_id` the browser sends. Hosted like this, anyone with the URL could read or change the kitchen and spend the Gemini quota.
 
-Recipe suggestions are also generic because the model knows nothing about who is cooking. This design adds real accounts, shared kitchens, and a short onboarding that feeds the Gemini prompt — and it has to land **before** the app is hosted, while the database is still empty.
+Kam will be the only regular user for a few months, but wants an app worth showing on a resume. So it should work for strangers: sign in with Google, use it alone with no setup, or share a household by inviting someone.
+
+**Goals**
+- A solo user goes from sign-in to a working app without meeting the idea of a household.
+- Two people share one kitchen after one link and one tap.
+- One kitchen can never read or change another's data, and tests prove it.
+- Someone reviewing the app can try it without an account.
+
+**Must not happen:** data silently lost on joining or leaving, a stranger running up the Gemini bill, or a setup wizard before the app is usable.
 
 ## 2. Decisions
 
+### 2.1 Approaches considered
+
+| Approach | Trade-off |
+|---|---|
+| **A. Every person silently gets their own kitchen (chosen by Kam)** | One data model for solo and shared use. Joining has to deal with the kitchen you already have. |
+| B. No household until someone creates one | Every query needs a "mine" and an "ours" path, and creating a household means moving data. |
+| C. A create-or-join screen at sign-up (the 2026-09-15 version) | Simplest code, but a pointless question for a solo user. |
+
+### 2.2 Agreed with Kam
+
 | Question | Decision |
 |---|---|
-| Sign-in | Supabase Auth: **6-digit email code** and **Google**. No passwords. |
-| Phone / SMS | Out of scope — costs money per message. Same flow can add it later. |
-| Sharing a kitchen | **Invite code**, typed once by the second person. |
-| Onboarding | Tap-through questions, each skippable, **editable later** from a profile menu. |
-| Recipe lists | **Two lists**: *For you* (your tastes) and *Kitchen* (everyone's). |
-| Allergy safety | Prompt **and** a server-side ingredient filter. |
-| Schema changes | **Alembic migrations**, starting now. |
+| Sign-in | Supabase Auth with **Google only**. Email codes can come later; they need a separate email provider. |
+| Sharing | **Invite link plus short code**, resettable. |
+| Joining with things already added | The app asks whether to bring them. |
+| Leaving | You get a fresh solo kitchen; shared things stay behind. |
+| Kitchens per person | One. |
+| Recipe lists | One shared list per kitchen for now. |
+| Trying it out | **"Try the demo"** opens a private sample kitchen. |
+| AI cost | Daily limit per kitchen plus an overall cap. |
 
 Naming: the code keeps `household`; everything a person sees says **kitchen**.
 
@@ -28,40 +49,35 @@ Naming: the code keeps `household`; everything a person sees says **kitchen**.
 
 ```
 Browser                         Supabase Auth                   Cheffy API
-  |-- signInWithOtp(email) ------->|  emails a 6-digit code
-  |-- verifyOtp(email, code) ----->|
+  |-- signInWithOAuth(google) ---->|  Google consent, redirect back
+  |   or signInAnonymously() ----->|  (demo)
   |<------------- session (JWT) ---|
   |-- GET /me  Authorization: Bearer <JWT> ------------------------->|
   |                                |<-- JWKS (cached) --------------|  verify signature, exp, aud, iss
-  |<----------------------------------------- profile, kitchen -----|
+  |<--------------- profile + kitchen (both created on first call) --|
 ```
 
-Google follows the same path with `signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } })` instead of the two OTP calls.
-
-- The frontend uses `@supabase/supabase-js` for sign-in and token refresh. It never sees or stores a password.
+- The frontend uses `@supabase/supabase-js` for sign-in and token refresh.
 - `request()` in `api.js` attaches `Authorization: Bearer <access token>` to every call.
 - **No request carries `household_id` anymore.** The API derives the kitchen from the verified user.
 
 ### 3.2 Token verification (backend)
 
-A FastAPI dependency `current_user` in `backend/app/auth.py`:
+Dependencies in `backend/app/auth.py`:
 
-1. Reads the `Authorization: Bearer` header. Missing → `401`.
-2. Verifies the token with **PyJWT**'s `PyJWKClient` against `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json`, accepting `ES256` and `RS256` only. HS256 is rejected — Supabase documents the shared-secret approach as not recommended for production, and accepting it would mean holding a signing secret in the API.
-3. Requires `exp` (not expired), `aud == "authenticated"`, `iss == "https://<ref>.supabase.co/auth/v1"`. Any failure → `401`.
-4. Returns `sub` (the user's UUID) and `email`.
+1. `current_user` reads the bearer token and verifies it with PyJWT's `PyJWKClient` against `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json`, accepting `ES256` and `RS256` only. HS256 is rejected, because accepting it would mean holding a signing secret in the API. It requires a valid `exp`, `aud == "authenticated"` and the project's `iss`. Any failure returns `401`.
+2. `current_profile` loads the caller's profile. If there is none, it creates the profile and its kitchen in one transaction. Two simultaneous first requests must end with one of each: the loser of the primary-key conflict rolls back and re-reads.
+3. `current_household` returns that profile's kitchen. It always exists, so no page needs a "no kitchen" state.
 
-The JWKS client caches keys in memory. Supabase serves the endpoint with roughly a 10-minute cache, so a rotated key is picked up within minutes without a deploy.
-
-A second dependency, `current_household`, loads the caller's profile and returns their household, or responds `409 {"detail": "no_kitchen"}` when they haven't created or joined one. Every existing router switches from a `household_id` parameter to this dependency.
+The Supabase project must be using asymmetric signing keys; with the legacy shared secret the JWKS endpoint returns no keys and every request would fail. Check this in the dashboard first (§12.2).
 
 ### 3.3 Why profiles live in our tables
 
-Supabase keeps users in its own `auth.users` table. Cheffy does **not** foreign-key into it: local development runs on SQLite, which has no `auth` schema, and tests would need a live Supabase. Instead a `profiles` row is created **lazily** the first time a verified user calls `GET /me`, keyed by the same UUID. Its `display_name` starts as the token's `user_metadata.full_name` when Google provides one, otherwise the part of the email before `@`, so the column is never empty — the name step (§7.1) lets them correct it before anyone else sees it.
+Supabase keeps users in its own `auth.users` table. Cheffy does not foreign-key into it: local development runs on SQLite, which has no `auth` schema, and tests would need a live Supabase. The `profiles` row is keyed by the same UUID. `display_name` starts as Google's `full_name`, otherwise the part of the email before `@`, and can be edited from the profile menu.
 
 ## 4. Data model
 
-All changes land as Alembic migration `0001` (§8). Existing local data is discarded — the app has not launched.
+All of this lands as Alembic migration `0001` (§8).
 
 ### 4.1 New tables
 
@@ -70,123 +86,133 @@ All changes land as Alembic migration `0001` (§8). Existing local data is disca
 | Column | Type | Notes |
 |---|---|---|
 | `id` | int PK | |
-| `name` | str, not null | defaults to "&lt;creator's display name&gt;'s kitchen", editable |
+| `name` | str, not null | starts as "&lt;display name&gt;'s kitchen", editable |
 | `invite_code` | str(6), unique, not null | see §5 |
+| `is_demo` | bool, not null | |
 | `created_at` | datetime | |
 
 **`profiles`**
 
 | Column | Type | Notes |
 |---|---|---|
-| `id` | UUID PK | the Supabase user id (`sub`) |
-| `email` | str, not null | copied from the token, for display |
-| `display_name` | str, not null | onboarding step 0 |
-| `household_id` | FK households, nullable | null until they create or join one |
-| `name_confirmed_at` | datetime, nullable | null shows the name step (§11.1) |
-| `onboarded_at` | datetime, nullable | null shows onboarding |
+| `id` | str(36) PK | the Supabase user id (`sub`); a string because SQLite has no UUID type |
+| `email` | str, nullable | demo users have none |
+| `display_name` | str, not null | |
+| `household_id` | FK households, **not null** | |
 | `created_at` | datetime | |
 
-**`preferences`** — one row per **person**, because allergies belong to people.
+**`ai_usage`**
 
-| Column | Type | Meaning of `null` vs empty |
+| Column | Type | Notes |
 |---|---|---|
-| `profile_id` | UUID PK, FK profiles | |
-| `allergies` | JSON list of keys | `null` = **not answered**, `[]` = **answered "none"** |
-| `allergies_other` | str, nullable | free text |
-| `diets` | JSON list | same rule |
-| `dislikes` | JSON list | same rule |
-| `dislikes_other` | str, nullable | |
-| `cuisines` | JSON list | same rule |
-| `spice` | `mild` \| `medium` \| `hot`, nullable | |
-| `equipment` | JSON list | same rule |
-| `effort` | `quick` \| `hour` \| `afternoon`, nullable | |
-| `budget` | `tight` \| `moderate` \| `flexible`, nullable | |
-| `batch_days` | int 2–4, nullable | |
-| `updated_at` | datetime | |
-
-The `null`/`[]` distinction is load-bearing: a skipped allergy question must never be sent to the prompt as "no allergies".
-
-The row is created on the first `PUT /me/preferences`. Until then, reads return every field as `null` — unanswered, not empty.
+| `scope` | str | `kitchen:<id>` or `global`; primary key with `day` |
+| `day` | date | UTC |
+| `count` | int, not null | |
 
 ### 4.2 Changed tables
 
 | Table | Change |
 |---|---|
 | `inventory_items` | `household_id` becomes int FK `households.id` |
-| `meal_plan_entries` | `household_id` becomes int FK; `assigned_to` (a name string) is replaced by `assigned_to_id`, UUID FK `profiles.id`, nullable |
-| `recipes` | gains `household_id` int FK, not null, and `owner_id` UUID FK `profiles.id`, nullable — **null means a kitchen recipe, set means personal** |
-| `ingredients`, `recipe_ingredients` | unchanged; ingredient names stay global and canonical |
+| `meal_plan_entries` | `household_id` becomes int FK; `assigned_to` (a name) becomes `assigned_to_id`, FK `profiles.id`, nullable; keeps the cooked columns from the loop fixes |
+| `recipes` | gains `household_id` int FK, not null |
+| `ingredients`, `recipe_ingredients` | unchanged; ingredient names stay global |
 
-## 5. Kitchens and invite codes
+The `preferences` table and a personal-recipe `owner_id` are not created until the release that uses them.
 
-- **First sign-in with no kitchen** shows two choices: *Create a kitchen* or *Join with a code*.
-- **Create** makes the household, attaches the caller, and shows the code with a copy button.
-- **Join** takes a code; the input ignores case, spaces and hyphens.
-- **Codes** are 6 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` — no `0/O`, `1/I/L`, which get misread off a phone screen. Generated with Python's `secrets`, unique-constrained, retried on the unlikely collision. Displayed as `ABC-234`. That alphabet gives about 887 million codes.
-- **Regenerate** from the profile menu replaces the code; the old one stops working immediately. This is the fix for a code shared too widely.
-- One kitchen per person. Leaving, removing a member, and transferring a kitchen are out of scope (§12).
+## 5. Kitchens and invites
+
+### 5.1 Inviting
+
+- The profile menu's **Invite someone** shows a link, `https://<app>/?join=ABC234`, and the code `ABC-234`, each with a copy button.
+- Codes are 6 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no `0/O`, `1/I/L`), generated with `secrets` and unique. Typed input ignores case, spaces and hyphens.
+- Any member can **reset** the code, which stops old links immediately. Codes do not expire on their own.
+- The page saves the code from the link in `sessionStorage` and removes it from the address bar, so it survives the trip to Google.
+
+### 5.2 Joining
+
+The confirmation names the kitchen and its members, then depends on what you have now:
+
+| Your current kitchen | What the app asks | Result |
+|---|---|---|
+| Just you, empty | "Join Kam's kitchen?" | Joined; the empty kitchen is deleted. |
+| Just you, with things in it | "Bring your inventory, recipes and meal plan?" | **Bring:** all three move over, and matching inventory rows add together. **Don't bring:** a second confirmation says they will be deleted. |
+| Shared with others | "You'll leave Flat 3. Its things stay there." | Joined; the old kitchen is untouched except that your meals there become unassigned. |
+| The same kitchen | Nothing | "You're already in this kitchen." |
+
+The whole move is one transaction, so a failure leaves you where you were.
+
+### 5.3 Leaving
+
+**Leave kitchen** appears only when someone else is in it. You get a new empty kitchen, and your assigned meals in the old one become unassigned. All members are equal: there is no owner, and removing someone else is out of scope.
 
 ## 6. API changes
 
 ### 6.1 New endpoints
 
 ```
-GET   /me                     -> 200 MeOut        creates the profile on first call
-PATCH /me  {display_name}     -> 200 MeOut
-PUT   /me/preferences  {...}  -> 200 MeOut        first call also sets onboarded_at
+GET   /me                          -> 200 MeOut         creates profile and kitchen on first call
+PATCH /me  {display_name}          -> 200 MeOut
 
-POST  /households  {name?}    -> 201 MeOut        409 already in a kitchen
-POST  /households/join  {code}-> 200 MeOut        404 unknown code   409 already in a kitchen
-POST  /households/invite-code -> 200 MeOut        new code, old one invalid
+PATCH /households  {name}          -> 200 MeOut
+POST  /households/invite-code      -> 200 MeOut         new code, old one invalid
+GET   /households/invites/{code}   -> 200 InvitePreview  404 unknown code
+POST  /households/join {code, bring_items}
+                                   -> 200 MeOut         404 unknown code   409 already in it
+POST  /households/leave            -> 200 MeOut         409 only member
 ```
 
 ```python
 class MemberOut(BaseModel):
-    id: UUID
+    id: str
     display_name: str
 
 class KitchenOut(BaseModel):
     id: int
     name: str
-    invite_code: str
+    invite_code: str | None          # None for a demo kitchen
     members: list[MemberOut]
+    has_items: bool                  # decides whether joining asks about bringing things
 
 class MeOut(BaseModel):
-    id: UUID
-    email: str
+    id: str
+    email: str | None
     display_name: str
-    kitchen: KitchenOut | None
-    onboarded: bool
-    preferences: PreferencesOut      # every field nullable, per §4.1
+    is_demo: bool
+    kitchen: KitchenOut
+
+class InvitePreview(BaseModel):
+    kitchen_name: str
+    member_names: list[str]
 ```
 
-`PUT /me/preferences` with an empty body is valid: it is how "skip everything" still finishes onboarding.
+The join and leave endpoints, invites and code resets return `403` for demo users.
 
 ### 6.2 Changes to existing endpoints
 
-- **Every** `household_id` query parameter and body field is removed. Routes depend on `current_household` instead.
-- **Row access is always scoped to the caller's kitchen.** `DELETE /inventory/{id}`, `PATCH /meal-plan/{id}`, `DELETE /meal-plan/{id}` and any recipe-by-id route return **`404`** for a row in another kitchen — not `403`, which would confirm the id exists.
-- `MealPlanEntryCreate` / `MealPlanEntryUpdate`: `assigned_to` becomes `assigned_to_id: UUID | None`. An id that isn't a member of the kitchen → `422`. `MealPlanEntryOut` returns both `assigned_to_id` and `assigned_to_name`.
+- Every `household_id` parameter and body field is removed.
+- **Row access is always scoped to the caller's kitchen.** Any inventory, meal plan or recipe id from another kitchen returns `404`, not `403`, which would confirm it exists. This includes planning a meal with another kitchen's `recipe_id`.
+- `GET /recipes` and the duplicate-name check in `/recipes/suggest` look only at the caller's kitchen.
+- `GET /ingredients/search` returns only ingredients used in the caller's inventory or recipes. The table is global, so searching all of it would show people what strangers typed.
+- `assigned_to` becomes `assigned_to_id`; a non-member returns `422`. Responses also include `assigned_to_name`.
 
-### 6.3 Recipes: personal and kitchen
+### 6.3 AI limits
 
-```
-GET   /recipes?scope=mine|kitchen|all          -> 200 list[RankedRecipeOut]
-POST  /recipes/suggest  {scope, count=3}       -> 201 list[RankedRecipeOut]
-POST  /recipes/search   {query, count=3}       -> 200 list[RecipeCandidate]
-POST  /recipes          {candidate, scope}     -> 201 RankedRecipeOut     scope defaults to "mine"
-POST  /recipes/{id}/share                      -> 200 RankedRecipeOut     personal -> kitchen
-```
+- `/recipes/search` and `/recipes/suggest` each use one unit from the kitchen's daily allowance and one from the global one.
+- Defaults, overridable by environment variable: **20 per kitchen, 5 per demo kitchen, 200 overall**, reset at midnight UTC.
+- A unit is reserved with a conditional update before calling Gemini, so parallel requests cannot pass the limit. It is returned if the call fails.
+- Over the limit returns `429` with "That's all the recipe ideas for today. More tomorrow." An automatic suggestion that hits the limit fails quietly; saved recipes keep working.
 
-- **Visibility:** a person sees every kitchen recipe (`owner_id` null) plus **their own** personal ones. Another member's personal recipes are invisible and `404` by id.
-- `scope=mine` → your personal recipes. `scope=kitchen` → kitchen recipes. `scope=all` → both, used when the kitchen has one member.
-- **Sharing is one-way.** A kitchen recipe has no owner, so there's nothing to un-share it back to.
-- Anyone in the kitchen can plan any recipe they can see. **Planning a personal recipe makes its name visible** to the kitchen on the meal plan and the grocery list ("for Pad Thai") — once it's in the shared week, the kitchen is cooking it. The recipe itself stays personal.
-- **Search** is scored and guarded with the *For you* profile, matching where its results save.
-- **A one-member kitchen** calls suggest with `scope=kitchen`, so whoever joins later inherits those suggestions instead of starting from an empty list.
-- `RankedRecipeOut` gains `scope: "mine" | "kitchen"`.
+### 6.4 Demo
+
+- **Try the demo** calls `signInAnonymously()`. The token's `is_anonymous` claim makes the API create a demo kitchen filled from a fixed sample: inventory, about eight recipes and a partly planned week. No Gemini call is needed.
+- Each visitor gets a separate kitchen, so nobody sees another visitor's edits.
+- A slim banner says "Demo kitchen. Sign in to start your own." Signing in starts fresh; demo changes are not carried over.
+- Creating a demo kitchen also deletes demo kitchens older than 7 days, so no scheduled job is needed. Supabase does not remove old anonymous users itself; the README gets the cleanup SQL.
 
 ## 7. Onboarding and preferences
+
+> **Later release.** Not part of this build. Kept from the 2026-09-15 design; it needs a fresh pass against §4 to §6 before it is planned. Until it ships, Cheffy knows nothing about allergies and must not imply that it does. When built, the questions are offered from a dismissible card rather than blocking the app.
 
 ### 7.1 The questions
 
@@ -215,13 +241,16 @@ The profile menu's **Preferences** page renders the same questions as one scroll
 
 ## 8. Migrations
 
-- Add **Alembic** to `backend/`, with `render_as_batch=True` so SQLite can apply the column changes locally.
-- Migration `0001` creates the §4 schema from scratch. Any existing local `cheffy.db`, and any tables already created in Supabase during P6 testing, are dropped once before it runs.
-- `Base.metadata.create_all` is **removed** from the app's lifespan — Alembic owns the schema. Tests keep using `create_all` on their in-memory database, which is faster.
-- A test runs `alembic upgrade head` on a fresh SQLite file and then `alembic check`, which fails when the models have changes no migration covers — so a forgotten migration fails the test suite instead of production.
+- Add **Alembic**, with `render_as_batch=True` so SQLite can apply column changes locally.
+- Migration `0001` creates the §4 schema from scratch, including the cooked columns. Local databases are recreated. If Supabase already has tables, look at their contents and ask before dropping them.
+- On Postgres the migration also enables row level security on every table, including `alembic_version`. The browser now holds a Supabase key, so this must not depend on remembering a manual step.
+- `Base.metadata.create_all` is removed from the app's startup. Tests keep using it on their in-memory database.
+- A test runs `alembic upgrade head` on a fresh SQLite file and then `alembic check`, so a forgotten migration fails the suite.
 - On Render, `startCommand` becomes `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
 
 ## 9. Personalised prompts
+
+> **Later release.** Not part of this build. Kept from the 2026-09-15 design; it needs a fresh pass against §4 to §6 before it is planned. Until it ships, Cheffy knows nothing about allergies and must not imply that it does.
 
 ### 9.1 Merging a kitchen's preferences
 
@@ -252,6 +281,8 @@ A kitchen where nobody has onboarded gets today's default wording, so suggestion
 
 ## 10. Allergy guard
 
+> **Later release.** Not part of this build. Kept from the 2026-09-15 design; it needs a fresh pass against §4 to §6 before it is planned. Until it ships, Cheffy knows nothing about allergies and must not imply that it does.
+
 The prompt is not a guarantee, so `backend/app/allergens.py` checks every recipe **before a person sees it**.
 
 - A table maps each allergy key to ingredient keywords, matched on word boundaries against normalized ingredient names. A few entries that are easy to miss:
@@ -274,42 +305,51 @@ The prompt is not a guarantee, so `backend/app/allergens.py` checks every recipe
 
 `App.jsx` resolves, in order:
 
-1. **Session loading** → a skeleton, never a flash of the sign-in page.
-2. **No session** → `SignInPage`.
-3. **Name never confirmed** (new profile) → the name step.
-4. **`GET /me` returns no kitchen** → `KitchenSetupPage`.
-5. **`onboarded` is false** → `OnboardingFlow`, steps 1–9.
-6. Otherwise → the tabs.
+1. **Session loading:** a skeleton, never a flash of the sign-in page.
+2. **No session:** the sign-in page.
+3. **A pending invite code:** the join confirmation (§5.2), on top of the app. Cancelling discards the code.
+4. Otherwise, the tabs.
 
-A `401` from any call signs out and returns to step 2. A `409 no_kitchen` returns to step 4.
-
-"Name never confirmed" needs to be stored, since a prefilled `display_name` is never empty: `profiles` gets `name_confirmed_at`, datetime nullable, set by the first `PATCH /me`.
+A `401` from any call signs out and returns to step 2.
 
 ### 11.2 Sign-in page
 
-- Email field → **Send code** → a 6-digit input that accepts a pasted code → verify.
-- **Resend** is disabled for 60 seconds with a visible countdown, matching Supabase's rate limit, so the button never silently fails.
-- **Continue with Google** below a divider.
-- Errors in plain words: *"That code didn't work — check it or send a new one."*
+```
+            Cheffy
+  Plan meals around what's already
+        in your kitchen.
+
+     [ Continue with Google ]
+     [     Try the demo     ]
+```
+
+- Arriving through an invite link adds "Sign in to join the kitchen you were invited to" and hides the demo button.
+- The page calls `/health` when it opens, so a sleeping free server starts waking while the person reads. If the first real call takes over 3 seconds, the skeleton says "Waking the server, this can take a minute."
 
 ### 11.3 Profile menu
 
-The `I'm Kam` chip becomes the person's initial and opens a menu with: name and email, **Kitchen** (members, invite code with copy, regenerate), **Preferences**, **Sign out**.
+The `I'm Kam` chip becomes the person's initial and opens:
 
-### 11.4 Recipes tab
+```
+Kam                      [edit]
+kam@example.com
+-------------------------------
+Kam's kitchen            [edit]
+Kam, Sam
+[ Invite someone ]
+[ Join with a code ]
+[ Leave kitchen ]       only when shared
+-------------------------------
+[ Sign out ]
+```
 
-- A **For you | Kitchen** switch using the existing `.seg` segmented control, above the list. Defaults to *For you*.
-- Hidden when the kitchen has one member; that person gets a single list with `scope=all`.
-- Search candidates are unchanged; **Use this one** saves to *For you*.
-- The recipe sheet gets **Share with kitchen** on personal recipes.
-- The two-row cap and auto-suggest-on-grocery-change from the recipes work apply to whichever list is showing, each tracking its own fingerprint.
+A solo user sees no members line. Demo users see only their name and **Sign in**.
 
-### 11.5 Removals
+### 11.4 Existing pages
 
-- `HOUSEHOLD_ID` from all four pages, and the `householdId` parameter from every `api.js` function.
-- `me.js`'s `MEMBERS`, `getMe` and `setMe`. Members and the current user come from `GET /me`.
-- `planDefaults.js` takes `me` and `members` as profile ids.
-- The Meal Plan person chip cycles through the kitchen's real members.
+- The Meal Plan person chip cycles through the kitchen's real members and is hidden when there is one.
+- `HOUSEHOLD_ID`, the `householdId` parameters and `me.js` are removed. `planDefaults.js` takes the current person's id.
+- Saved browser state (recent adds, search candidates, last-suggested inventory) is keyed by kitchen id and cleared on sign-out.
 
 ## 12. Configuration and setup
 
@@ -318,68 +358,73 @@ The `I'm Kam` chip becomes the person's initial and opens a menu with: name and 
 | Where | Variable | Notes |
 |---|---|---|
 | Backend | `SUPABASE_URL` | issuer and JWKS URL are derived from it |
+| Backend | `AI_LIMIT_KITCHEN`, `AI_LIMIT_DEMO`, `AI_LIMIT_GLOBAL` | optional, defaults in §6.3 |
 | Frontend | `VITE_SUPABASE_URL` | |
-| Frontend | `VITE_SUPABASE_PUBLISHABLE_KEY` | the anon/publishable key; safe in the browser by design |
+| Frontend | `VITE_SUPABASE_PUBLISHABLE_KEY` | safe in the browser by design |
 
 New dependencies: backend `alembic`, `PyJWT[crypto]`; frontend `@supabase/supabase-js`.
 
-Local development signs in against the real Supabase project (auth is free) while data stays in local SQLite. Tests never touch the network: they generate an ES256 key pair and hand the verifier that key instead of the JWKS URL.
+Local development signs in against the real Supabase project while data stays in local SQLite. Tests never touch the network: they sign tokens with their own ES256 key pair.
 
-### 12.2 One-time dashboard setup
+### 12.2 One-time dashboard setup (done by Kam)
 
 **Supabase**
-- Authentication → Providers: enable **Email** and **Google**.
-- Authentication → Email Templates → **Magic Link**: include `{{ .Token }}` so the email carries the code.
-- Authentication → URL Configuration: **Site URL** = the Vercel URL; redirect allow list includes it and `http://localhost:5173`.
-- **Custom SMTP before real use.** Supabase's built-in email sender is heavily rate-limited and intended for testing. A free transactional provider is enough for two people.
+- Confirm the project uses asymmetric JWT signing keys.
+- Enable the **Google** provider and **anonymous sign-ins**.
+- Set the Site URL to the Vercel URL, and allow it and `http://localhost:5173` as redirects.
+- Turn off the Data API, as the README already describes.
 
 **Google Cloud**
-- Create an OAuth client (web application).
-- Authorized JavaScript origins: the Vercel URL and `http://localhost:5173`.
-- Authorized redirect URI: `https://<ref>.supabase.co/auth/v1/callback`.
-- Until the consent screen is verified, Google shows an "unverified app" warning. That's fine for testers.
+- Create an OAuth client (web application) with redirect URI `https://<ref>.supabase.co/auth/v1/callback`.
+- Publish the consent screen; in testing mode only listed testers can sign in.
 
 ## 13. Error handling
 
 | Situation | API | What the person sees |
 |---|---|---|
-| Missing, expired or forged token | `401` | Signed out, back to sign-in |
-| Signed in, no kitchen | `409 no_kitchen` | Kitchen setup |
-| Wrong invite code | `404` | "No kitchen with that code." |
-| Already in a kitchen, tries to join another | `409` | "You're already in a kitchen." |
+| Missing, expired or forged token | `401` | Back to sign-in |
+| Google sign-in cancelled | none | Sign-in page, "Sign-in didn't finish. Try again." |
+| Wrong or reset invite code | `404` | "This invite no longer works. Ask for a new link." |
+| Joining your own kitchen | `409` | "You're already in this kitchen." |
 | Row from another kitchen | `404` | The page's normal error state |
-| Assigning a meal to a non-member | `422` | Not reachable from the UI; guards the API |
-| Guard drops every suggestion | `201 []` | "Nothing safe for your kitchen this time — try Get ideas again." |
+| Assigning a meal to a non-member | `422` | Not reachable from the UI |
+| AI limit reached | `429` | The message in §6.3 |
 
 ## 14. Testing
 
 **Backend**
-- Auth: valid token accepted; expired, wrong audience, wrong issuer, bad signature, HS256-signed and missing header all `401`.
-- Kitchens: create sets a code; join with a valid, invalid and lower-case-hyphenated code; joining twice is `409`; regenerate invalidates the old code.
-- **Isolation:** a member of kitchen A gets `404` for kitchen B's inventory rows, meal plan entries and recipes, on read, update and delete. One member's personal recipe is invisible to the other.
-- Preferences: skipped allergies stay `null`; *None* stores `[]`; an empty `PUT` completes onboarding.
-- Merge rules: each row of the §9.1 table as a unit test, including unanswered fields being left out.
-- Prompt: allergies and diets render under *Must*; a kitchen with no preferences falls back to the default wording.
-- Guard: `peanut butter` dropped for a peanut allergy; `soy sauce` dropped for gluten; `butternut squash` kept for dairy; free-text allergies match.
-- Migrations: `alembic upgrade head` on a fresh database, then autogenerate reports no diff.
+- Auth: a valid token works; expired, wrong audience, wrong issuer, bad signature, HS256 and missing tokens all return `401`.
+- First sign-in: creates one profile and one kitchen, also when two requests arrive together.
+- **Isolation:** for every route that takes an id, a member of kitchen A gets `404` for kitchen B's row. Ingredient search never returns names used only by another kitchen.
+- Joining: every row of the §5.2 table, matching inventory adding together, a reset code failing, and a mid-join failure changing nothing.
+- Leaving: a fresh kitchen, shared data intact, meals unassigned, `409` when alone.
+- Demo: seeded and isolated, `403` on invites and joining, old demo kitchens removed and real ones never.
+- AI limits: per kitchen, demo and global; a failed call returns its unit.
+- Migrations: `alembic upgrade head`, then `alembic check`.
 
 **Frontend**
-- Vitest for pure modules: invite-code input normalization, `planDefaults` with member ids, the fingerprint per scope.
-- Browser, by hand: code sign-in, Google sign-in, create a kitchen, join from a second account, full onboarding and skip-everything, edit preferences, switch *For you*/*Kitchen*, share a recipe, sign out. Plus one run with the backend stopped, to confirm every new screen's error state.
+- Vitest for invite-code parsing, `planDefaults` with ids, and per-kitchen storage keys.
+- By hand in a browser: Google sign-in, invite and join from a second account with and without bringing things, leave, demo, sign out, and one run with the backend stopped.
 
 ## 15. Out of scope
 
-- SMS / phone sign-in
-- Email invitations
-- More than one kitchen per person; leaving, removing a member, transferring ownership
+- Email codes, phone sign-in, passwords, email invitations
+- Several kitchens per person; removing another member; an owner role
+- Turning a demo kitchen into a real account
 - Account deletion and data export
-- Rate limiting beyond what Supabase applies
-- Recipe images and the "tap the dishes you like" onboarding grid
-- Warning when a meal is assigned to someone whose own allergies conflict with a personal recipe (the kitchen-wide guard covers the dangerous case)
+- Personal recipe lists, onboarding, preferences and the allergy guard (later release)
 
 ## 16. Risks
 
-- **The allergy guard is keyword-based.** Uncommon names will slip through and some safe dishes will be hidden (*cream of tartar* contains no dairy). §10's UI copy is deliberately honest about this.
-- **This touches every router and every page.** It is the largest change since the core loop, and the two-person ownership split from the MVP plan does not map onto it cleanly — the plan for this needs a sequencing that avoids both of you rewriting the same router at once.
-- **Built-in Supabase email** will throttle testing. Set up SMTP early, not on launch day.
-- **A recipe hidden by the guard can still be on the meal plan.** If someone with an allergy joins a kitchen that already planned a conflicting meal, the recipe drops out of the Recipes tab but its meal-plan entry and grocery lines remain. Flagging those entries is a follow-up.
+- **It touches every router and page.** Build the foundation (schema, auth, kitchens) first; routers and pages follow one at a time. The [2026-09-16 plan](../plans/2026-09-16-accounts-kitchens.md) must be rewritten to match this revision before anyone starts.
+- **The free API sleeps.** A reviewer may wait about a minute on the first visit. Waking it from the sign-in page softens this; an always-on instance is the real fix and costs money, so it is left for Kam to decide at launch.
+- **Supabase pauses idle free projects** after 7 days, which would take the demo down. Regular use prevents it.
+- **Someone could script demo sign-ins.** Supabase limits anonymous sign-ins per IP address, and the global AI cap bounds the cost, though using it up would also block real kitchens until midnight UTC.
+
+## 17. Calls made while writing, for Kam to check
+
+1. Bringing your things also brings the meal plan. We had only discussed inventory and recipes, but dropping the plan would lose data.
+2. Choosing not to bring them deletes them, after a second confirmation.
+3. Any member can reset the invite code or rename the kitchen; there is no owner.
+4. The AI limits are 20, 5 and 200 a day.
+5. Demo edits are thrown away when someone signs in.
