@@ -11,8 +11,19 @@ class IngredientMatch(BaseModel):
 class InventoryItemCreate(BaseModel):
     household_id: str
     ingredient_name: str
-    quantity: float
+    quantity: float = Field(gt=0)
     unit: str
+
+
+class InventoryItemUpdate(BaseModel):
+    quantity: float = Field(default=None, gt=0)
+    unit: str = None
+
+    @model_validator(mode="after")
+    def require_a_field(self):
+        if not self.model_fields_set:
+            raise ValueError("Send at least one of quantity or unit")
+        return self
 
 
 class InventoryItemOut(BaseModel):
