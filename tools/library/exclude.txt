@@ -1,0 +1,25 @@
+  # Library keys to leave out, with the reason. Checked by hand against titles and ingredients.
+wikibooks:Placenta_Stew  # human tissue
+wikibooks:Placenta_with_Broccoli  # human tissue
+wikibooks:Dog_Biscuits  # food for dogs
+wikibooks:Grilled_Dog  # dog meat
+wikibooks:Green_Turtle_Soup  # protected animal
+wikibooks:Shark_Fin_Soup  # protected animal
+wikibooks:Chikanda_(Zambian_Orchid_Sausage)  # protected plant
+wikibooks:Iguana_Pozole  # protected in many places
+wikibooks:Roast_Iguana_with_Birria_Marinade  # protected in many places
+wikibooks:Muskrat_Soup  # wild meat with its own safety rules
+wikibooks:Cannabutter  # drug
+wikibooks:Magic_Brownies  # drug
+wikibooks:Space_Cake  # drug
+wikibooks:Almond-Cowitch_Matcha_Smoothie  # cowitch contains L-DOPA
+wikibooks:Rosemary_Garlic_Oil  # garlic kept in oil can grow botulism
+wikibooks:Spicy_Garlic_Oil  # garlic kept in oil can grow botulism
+wikibooks:Steak_Tartare  # raw meat
+wikibooks:Kitfo_(Ethiopian_Minced_Raw_Meat)  # raw meat
+wikibooks:Gored_Gored_(Ethiopian_Raw_Beef)  # raw meat
+wikibooks:Goong_Ten_(Raw_Shrimp_Salad)  # raw seafood
+wikibooks:English_Style_Aged_Cheese  # unpasteurized milk
+wikibooks:Homemade_Hominy  # uses lye
+wikibooks:Cherbet_Meliana_(Algerian_Cherry_Beverage)  # cherry pits
+wikibooks:Free_Beer  # home brewing, not a recipe to plan

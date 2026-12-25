@@ -25,6 +25,10 @@ from app.matching import canonical, is_staple, related, satisfies
         ("whole milk", "milk"),
         ("eggs", "egg yolks"),
         ("chicken stock", "chicken broth"),
+        ("black pepper", "freshly-ground black pepper"),
+        ("parmesan", "freshly-grated parmesan"),
+        ("peaches", "peach"),
+        ("cumin powder", "ground cumin"),
     ],
 )
 def test_covers(stock, needed):

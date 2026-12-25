@@ -1,0 +1,1922 @@
+[
+ {
+  "filename": "recipes/recipe_01_032.html",
+  "recipe_data": {
+   "url": "https://en.wikibooks.org/wiki/Cookbook:Banana_Cream_Pie_II",
+   "title": "Banana Cream Pie II",
+   "infobox": {
+    "category": "/wiki/Category:Pie_and_tart_recipes",
+    "servings": null,
+    "time": null,
+    "difficulty": 3
+   },
+   "text_lines": [
+    {
+     "text": "3 large bananas or 4 medium bananas, sliced",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "¾ cup granulated sugar",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "⅓ cup all purpose flour or 3 Tbsp cornstarch",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "¼ tsp salt",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "2 cups milk",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "3 egg yolks, slightly beaten",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "2 Tbsp butter",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 tsp vanilla extract",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 ea. 9-inch (23 cm) baked pastry shell",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Meringue made from the leftover egg whites (optional)",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Combine sugar, cornstarch, and salt in a saucepan.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Add milk gradually.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Cook, stirring constantly, over medium heat until bubbly.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Cook and stir an additional 2 minutes and remove from burner.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Stir small amount of hot mixture into egg yolks, then immediately add egg yolk mixture to hot mixture and cook for 2 minutes, stirring constantly.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Remove from heat.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Add butter and vanilla and stir until smooth.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Slice bananas into the cooled baked pastry shell.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Top with pudding mixture and spread meringue (if desired) on top of the pie.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Bake at 350°F (175°C) for 12–15 minutes.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Cool before serving.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Fresh whipped cream can be substituted for meringue after the pie is baked.",
+     "line_type": "ul",
+     "section": "Notes, tips, and variations"
+    },
+    {
+     "text": "Based on Recipe Archive: Banana Cream Pie July 1993",
+     "line_type": "ul",
+     "section": "References"
+    }
+   ]
+  }
+ },
+ {
+  "filename": "recipes/recipe_01_060.html",
+  "recipe_data": {
+   "url": "https://en.wikibooks.org/wiki/Cookbook:Barbecue_Sauce_(Sweet)",
+   "title": "Barbecue Sauce (Sweet)",
+   "infobox": {
+    "category": "/wiki/Category:Sauce_recipes",
+    "servings": null,
+    "time": null,
+    "difficulty": 1
+   },
+   "text_lines": [
+    {
+     "text": "1 cup tomato catsup (ketchup)",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "¾ cup cider vinegar",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "2–3 tablespoons mustard",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "3 tablespoons Worcestershire sauce",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 cup brown sugar",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1–2 teaspoons celery seed",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "3 tablespoons margarine",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "¼ teaspoon black pepper",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "¼ teaspoon red pepper",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 teaspoon salt",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 teaspoon onion flakes",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Garlic powder or minced garlic to taste (optional)",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Combine all ingredients together and bring to a boil. Reduce heat and simmer 10 to 15 minutes, until it thickens slightly.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Arrange chicken pieces or pork chops in a greased baking dish.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Pour half of sauce over and bake at 350°F (175°C) for 30 to 40 minutes.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Pour remaining sauce over before serving.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "You can also keep sauce in refrigerator and use it like bottled BBQ sauce.",
+     "line_type": "ul",
+     "section": "Notes, tips, and variations"
+    }
+   ]
+  }
+ },
+ {
+  "filename": "recipes/recipe_02_096.html",
+  "recipe_data": {
+   "url": "https://en.wikibooks.org/wiki/Cookbook:Buuz_(Mongolian_Meat_Dumplings)",
+   "title": "Buuz (Mongolian Meat Dumplings)",
+   "infobox": {
+    "category": "/wiki/Category:Dumpling_recipes",
+    "servings": "2",
+    "time": "Prep: 20 minutesCooking: 15 minutes",
+    "difficulty": 4
+   },
+   "text_lines": [
+    {
+     "text": "300 g (11 oz) flour",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "200–300 g (7.1–11 oz) cold water",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "20 g (0.71 oz) onion, chopped",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "400 g (14 oz) beef, minced or ground",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "½ tsp (2.5 ml) salt",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "¼ tsp (1.3 ml) pepper (optional)",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "5 tbsp (75 ml) water",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "400 ml (14 oz) water",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Combine beef, salt, onion, pepper, and water in a bowl. Mix together thoroughly and leave covered during the preparation of the dough.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "In a bowl mix together flour and cold water to make a very soft dough. Cover the bowl and leave the dough for 5 minutes to relax.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Knead the dough for a half minute. Cut the dough into 10 pieces, and flatten the dough into discs.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Place a fair amount of meat mixture on each disc, and fold the edges together to enclose the filling.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Boil a fair amount of water in a steamer. Spread some oil on the steamer pan to protect the buuz buns from getting stuck during cooking.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Carefully place the buuz buns on the steamer pan, spacing them 1 cm (0.4 inch) away from one another. Place the pan into the boiling steamer and cover the steamer very well. Cook for 15 minutes.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Take out the steamer board and fan the buuz for 30 seconds using steamer cover or any safe, light object.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Serve with some cabbage salad, or some chopped kosher cucumbers. Enjoy!",
+     "line_type": "ol",
+     "section": "Procedure"
+    }
+   ]
+  }
+ },
+ {
+  "filename": "recipes/recipe_03_069.html",
+  "recipe_data": {
+   "url": "https://en.wikibooks.org/wiki/Cookbook:Chicken_Madras",
+   "title": "Chicken Madras",
+   "infobox": {
+    "category": "/wiki/Category:Chicken_recipes",
+    "servings": "4",
+    "time": null,
+    "difficulty": 3
+   },
+   "text_lines": [
+    {
+     "text": "This is a recipe for a chicken madras. It is a popular curry in the UK.",
+     "line_type": "p",
+     "section": null
+    },
+    {
+     "text": "4 chicken breasts, diced",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "2 large onions, finely chopped",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "4 cloves of garlic, minced",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 jar of tomato puree, mixed with an equal volume of water",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "2 teaspoons of ground cayenne pepper",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "3 teaspoons of garam masala",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 teaspoon of ground cumin",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 teaspoon of ground turmeric",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "8 cardamom pods",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "½ teaspoon of ground ginger",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "½ teaspoon of ground coriander",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Juice of ½ lemon",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Fresh chiles",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 pinch of garam masala",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Freshly-chopped coriander leaves",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Heat a large skillet or saucepan over medium heat, and add a liberal amount of cooking oil. When at temperature add the chopped onions. Cook the onions for a couple of minutes until they start to brown slightly.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Add the minced garlic, cayenne pepper, and garam masala. Stir for 2 to 3 minutes.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Add the ground cumin, ground turmeric, ground ginger, and ground coriander. Stir in for about 30 seconds.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Add the diced chicken. Cook, stirring, until the chicken is cooked through.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Add the diluted tomato puree and the seeds from the 8 cardamom pods. Stir, then lower the heat and place a lid on the saucepan.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Simmer for 30 minutes stirring occasionally. If the sauce starts to stick to the pan add some water.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Remove the lid and squeeze the juice of half a lemon into the pan along with a pinch of salt. Stir and let simmer uncovered for 10 to 15 minutes.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Serve with garnishes.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Other meats can be substituted for the chicken.",
+     "line_type": "ul",
+     "section": "Notes, tips, and variations"
+    },
+    {
+     "text": "This dish currently has a heat level of a hot masala. To bring the heat up to about a madras level, add approx ½ teaspoon of chili powder when adding the cayenne pepper.",
+     "line_type": "ul",
+     "section": "Notes, tips, and variations"
+    }
+   ]
+  }
+ },
+ {
+  "filename": "recipes/recipe_04_140.html",
+  "recipe_data": {
+   "url": "https://en.wikibooks.org/wiki/Cookbook:Crispy_Chicken",
+   "title": "Crispy Chicken",
+   "infobox": {
+    "category": "/wiki/Category:Chicken_recipes",
+    "servings": "3–4",
+    "time": "Prep: 15 minutesCooking: 1 hour",
+    "difficulty": 3
+   },
+   "text_lines": [
+    {
+     "text": "Crispy chicken is marinated and breaded chicken.",
+     "line_type": "p",
+     "section": null
+    },
+    {
+     "text": "4 bone-in chicken thighs",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "⅓ cup Italian dressing",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1½–2 cups bread crumbs",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Remove the skin and fat from the chicken thighs with kitchen shears.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Place thighs in a container with Italian dressing. Seal and shake to coat.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "If you have the time, allow the chicken to marinate for extra flavor.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "While chicken marinates, put bread crumbs in a medium bowl.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Put marinated chicken thighs in the bowl one at a time, and coat them with crumbs, adding extra bread crumbs as needed.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Place breaded chicken on a cookie sheet or other baking pan.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Bake on the oven's center rack at 350°F for 45 to 55 minutes or until bread crumbs are browned.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "For easy clean-up, put parchment paper between the chicken and the pan.",
+     "line_type": "ul",
+     "section": "Notes, tips, and variations"
+    }
+   ]
+  }
+ },
+ {
+  "filename": "recipes/recipe_04_174.html",
+  "recipe_data": {
+   "url": "https://en.wikibooks.org/wiki/Cookbook:Cucumber,_Tomato,_and_Onion_Salad",
+   "title": "Cucumber, Tomato, and Onion Salad",
+   "infobox": {
+    "category": "/wiki/Category:Salad_recipes",
+    "servings": null,
+    "time": null,
+    "difficulty": 1
+   },
+   "text_lines": [
+    {
+     "text": "This is a very flexible recipe. Except for the cucumbers and some form of diluted vinegar, you can adjust the recipe to your heart's content, for example adding dill. The addition of mayonnaise, a great deal of oil, or dairy products makes this into some other recipe.",
+     "line_type": "p",
+     "section": null
+    },
+    {
+     "text": "Although the name says 'salad', in more modern terms it could be called a fresh pickle. It can serve as a counter-point to fried or oily foods. It should be served using slotted spoon, to allow draining. If helpful, small side-dish bowls can be used.",
+     "line_type": "p",
+     "section": null
+    },
+    {
+     "text": "2 large cucumbers",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 small white onion, diced (perhaps a sliced green onion could be substituted)",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 (or more, if in season) tomato, diced or wedged (optional, adds color)",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "½ cup white vinegar",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "½ cup water",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Additional seasoning as you may desire (e.g. salt)",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Peel the cucumbers, either completely or leaving some green, in a pattern you prefer.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Slice cucumbers about ¼ inch (½ cm) thick.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Add vinegar and water, adjusting the proportions to your taste. The end result is that the other ingredients will be floating in clear liquid.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Refrigerate, then serve cool to cold, while the ingredients are still crisp.",
+     "line_type": "ol",
+     "section": "Procedure"
+    }
+   ]
+  }
+ },
+ {
+  "filename": "recipes/recipe_09_155.html",
+  "recipe_data": {
+   "url": "https://en.wikibooks.org/wiki/Cookbook:Limoncello",
+   "title": "Limoncello",
+   "infobox": {
+    "category": "/wiki/Category:Beverage_recipes",
+    "servings": "45",
+    "time": "20–80 days",
+    "difficulty": 2
+   },
+   "text_lines": [
+    {
+     "text": "Italian limoncello recipe.",
+     "line_type": "p",
+     "section": null
+    },
+    {
+     "text": "15 lemons",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "4 cups superfine sugar",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "2 fifths (1.5 litres total) 100 proof vodka",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "5 cups water",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Wash the lemons with a vegetable brush and hot water to remove any residue of pesticides or wax. Carefully zest the lemons with a zester or vegetable peeler so there is no white pith on the peel.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "In a 1-gallon glass jar, combine half the vodka and the lemon zest. Cover the jar and let sit at room temperature for at least 10 days, and up to 40 days in a cool dark place.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "In a large saucepan, combine the sugar and water and cook until thickened (about 5–7 minutes). Let the syrup cool before adding it to the limoncello mixture. Add the additional fifth of vodka. Allow to rest for another 10–40 days.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "After the rest period, strain and bottle, discarding the lemon zest. Keep in the freezer until ready to serve.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Wondering what to do with the lemons after you've zested them? Try making lemonade, ginger beer, or sima.",
+     "line_type": "ul",
+     "section": "Notes, tips and variations"
+    }
+   ]
+  }
+ },
+ {
+  "filename": "recipes/recipe_10_059.html",
+  "recipe_data": {
+   "url": "https://en.wikibooks.org/wiki/Cookbook:Masala_Chai_I",
+   "title": "Masala Chai I",
+   "infobox": {
+    "category": "/wiki/Category:Beverage_recipes",
+    "servings": null,
+    "time": null,
+    "difficulty": 1
+   },
+   "text_lines": [
+    {
+     "text": "Masala chai is a spiced version of the typical Indian milk tea. As with much of Indian cuisine, the exact mix of dry spices varies greatly and is often handed down in families from one generation to the next.",
+     "line_type": "p",
+     "section": null
+    },
+    {
+     "text": "100 grams powdered ginger",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "25 grams cloves",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "100 grams whole black peppercorns",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "60 grams whole cinnamon, broken small, or 40 grams ground cinnamon",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "½ seed of nutmeg, crushed",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "35 grams green cardamom pods",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "½ cup water",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 ½ teaspoon sugar",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "¾ teaspoon dried tea leaves—to be traditional, a strong Indian tea such as an Assam is best.",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 pinch of masala mixture",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "½ cup milk",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Combine all of the spices, and blend well in an electric grinder.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Store the powder in a clean container at room temperature; you only need a small quantity for each cup of chai, and a full recipe will keep you stocked full of chai for months.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Boil water and milk together in a saucepan.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Add sugar, tea leaves, and masala. Boil until the mixture becomes dark (about 5–10 minutes); the longer you boil, the stronger the chai.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Strain into teacups to serve.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Let the remaining solids cool and sprinkle them on your plants for an excellent fertiliser.",
+     "line_type": "ul",
+     "section": "Notes, tips, and variations"
+    },
+    {
+     "text": "Tea masala or garam masala from a store can be used to get around the masala mixture process; however, pre-ground spices lose their flavor over time.",
+     "line_type": "ul",
+     "section": "Notes, tips, and variations"
+    },
+    {
+     "text": "When making the chai, boil the water and milk separately, and in step two add the tea leaves and masala to the boiling water, boiling until the tea is as strong as you like. Only then add the milk to the mix. This can speed up the process without affecting the flavor. This method is often used by restaurants to serve chai in large quantities quickly as orders are taken.",
+     "line_type": "ul",
+     "section": "Notes, tips, and variations"
+    },
+    {
+     "text": "Optionally turn off the heat in the end, cover, and let sit for about 5 minutes for a richer flavor.",
+     "line_type": "ul",
+     "section": "Notes, tips, and variations"
+    },
+    {
+     "text": "Try adjusting the ratio of milk to water. For a richer milky tea, try two parts milk to one part water.",
+     "line_type": "ul",
+     "section": "Notes, tips, and variations"
+    },
+    {
+     "text": "Leave out the sugar for a more adult flavor. Sugar can be added while drinking if so desired.",
+     "line_type": "ul",
+     "section": "Notes, tips, and variations"
+    },
+    {
+     "text": "Try other combinations of South Asian spices. Each region in which chai is commonly available has its own popular or traditional spice mix. One optional addition to masala chai is fennel seeds.",
+     "line_type": "ul",
+     "section": "Notes, tips, and variations"
+    },
+    {
+     "text": "Add a piece of a lemongrass leaf (called lili cha in Gujarati), while the water is still boiling (before adding milk). This gives a nice flavor to the tea. Mint, fresh ginger, and/or holy basil (tulsi) can also be added.",
+     "line_type": "ul",
+     "section": "Notes, tips, and variations"
+    },
+    {
+     "text": "To make ground ginger: Select good quality ginger and wash to remove soils and other foreign objects. Cut into thin slices. Spread evenly in trays. Dry under the sun or in oven under moderate heat or (70ºC). Pulverize using blender or grinder. Pack and seal tightly.",
+     "line_type": "ul",
+     "section": "Notes, tips, and variations"
+    }
+   ]
+  }
+ },
+ {
+  "filename": "recipes/recipe_10_089.html",
+  "recipe_data": {
+   "url": "https://en.wikibooks.org/wiki/Cookbook:Meat_Masala",
+   "title": "Meat Masala",
+   "infobox": {
+    "category": "/wiki/Category:Spice_mix_recipes",
+    "servings": null,
+    "time": null,
+    "difficulty": 2
+   },
+   "text_lines": [
+    {
+     "text": "Meat masala is a spice mix used in Keralan cuisine, typically as a marinade for various types of meat, especially mutton.",
+     "line_type": "p",
+     "section": null
+    },
+    {
+     "text": "Meat masala can either be rubbed onto pieces of meat as a dry powder mix, or combined with oil to make a paste that more easily coats the meat. Once coated, the meat should be left to marinate for at least 20 minutes, but preferably up to 2 hours, before cooking.",
+     "line_type": "p",
+     "section": null
+    },
+    {
+     "text": "50 g whole dried chillies",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "100 g coriander seed",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "2 tbsp black peppercorn",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 tsp cumin seed",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 tsp mustard seed",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 tsp turmeric powder",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "12 cloves",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "¼ tsp cardamom seed",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "2 short pieces of cinnamon",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Toast the chillies, coriander, peppercorn, cumin, and mustard in a frying pan.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Grind all ingredients to a powder.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Store in a glass jar with a tight-fitting lid.",
+     "line_type": "ol",
+     "section": "Procedure"
+    }
+   ]
+  }
+ },
+ {
+  "filename": "recipes/recipe_11_029.html",
+  "recipe_data": {
+   "url": "https://en.wikibooks.org/wiki/Cookbook:Mushroom_Soup",
+   "title": "Mushroom Soup",
+   "infobox": {
+    "category": "/wiki/Category:Soup_recipes",
+    "servings": "12",
+    "time": "1 hour",
+    "difficulty": 3
+   },
+   "text_lines": [
+    {
+     "text": "This recipe is originally by Chef Taylor Piercefield.",
+     "line_type": "p",
+     "section": null
+    },
+    {
+     "text": "½ pound (2 sticks) butter, divided",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 cup flour, divided",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "12 cups beef stock",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "6 tablespoons extra-virgin olive oil",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "4 cups sliced portobello mushrooms",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "4 cups sliced shiitakes",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "4 cups button mushrooms, sliced if large",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "½ cup sherry",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "In a large pot over medium heat, melt one stick of the butter.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Add ½ cup of the flour, stirring constantly, to form a roux.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Cook, continuing to stir constantly, until roux takes on a pale blond color, about 5 minutes.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Slowly stir in the beef stock.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Bring to a boil, stirring frequently.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Reduce heat to a simmer.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "In a large saucepan over medium-high heat, melt the remaining stick of butter with the olive oil.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Add the portobellos, shiitakes, and button mushrooms and sauté until mushrooms are moist and tender, 5–10 minutes.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Remove pan from heat and dust mushrooms with the remaining ½ cup of flour, tossing gently to incorporate flour.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Combine mushrooms and beef stock in the large pot.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Stir in the sherry.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Cook, stirring occasionally, until flavors are melded and soup thickened slightly, about 10 minutes.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Serve hot.",
+     "line_type": "ol",
+     "section": "Procedure"
+    }
+   ]
+  }
+ },
+ {
+  "filename": "recipes/recipe_12_027.html",
+  "recipe_data": {
+   "url": "https://en.wikibooks.org/wiki/Cookbook:No-Knead_Oatmeal_Bread",
+   "title": "No-Knead Oatmeal Bread",
+   "infobox": {
+    "category": "/wiki/Category:Bread_recipes",
+    "servings": null,
+    "time": "Prep: 15 minutesRising: 2 hoursBaking: ¾–1 hour",
+    "difficulty": 3
+   },
+   "text_lines": [
+    {
+     "text": "Butter two 8-inch Dutch ovens",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Combine boiling water, oats, shortening, and molasses.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Add salt, cool to lukewarm.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Add yeast and mix well.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Blend in eggs.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Gradually add flour, mixing until dough is well blended.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Place dough in greased Dutch oven; let rise until double (about two hours).",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Dutch oven method",
+     "line_type": "p",
+     "section": "Procedure"
+    },
+    {
+     "text": "Bake in Dutch oven for 45 minutes with 5 briquettes on bottom and 11 on top.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Conventional oven method",
+     "line_type": "p",
+     "section": "Procedure"
+    },
+    {
+     "text": "Place in a well-greased round pan.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Let rise until doubled.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Bake in conventional oven for 1 hour at 350°F.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Rising bread requires warmth. Cool or dry weather inhibits the process. When outside temperatures are too cool for breads to rise, place 3–4 hot coals on top of the oven with bread inside. If it's windy, provide a windbreak.",
+     "line_type": "ul",
+     "section": "Notes, tips, and variations"
+    },
+    {
+     "text": "Start baking breads slightly before reaching the \"double\" stage. As the oven heats, the dough continues to rise. Have the bottom heat ready to go when the bread is. Add top heat immediately. When bread is ⅔ baked, take off bottom heat.",
+     "line_type": "ul",
+     "section": "Notes, tips, and variations"
+    },
+    {
+     "text": "",
+     "line_type": "p",
+     "section": "Notes, tips, and variations"
+    }
+   ]
+  }
+ },
+ {
+  "filename": "recipes/recipe_12_099.html",
+  "recipe_data": {
+   "url": "https://en.wikibooks.org/wiki/Cookbook:Onion_Dip",
+   "title": "Onion Dip",
+   "infobox": {
+    "category": "/wiki/Category:Dip_recipes",
+    "servings": null,
+    "time": null,
+    "difficulty": 2
+   },
+   "text_lines": [
+    {
+     "text": "This delicious sour cream and onion dip will bring back memories of carefully emptying a dried soup envelope into a tub of sour cream and gently trying to push the salty mass into the center so you can stir it without choking on instant soup dust. This recipe delivers richer, fresher flavor. Eat it with potato crisps.",
+     "line_type": "p",
+     "section": null
+    },
+    {
+     "text": "½ medium onion (white or yellow), minced",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 tablespoon vegetable oil",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 instant vegetable bouillon cube (enough to make 1 cup of bouillon), crushed",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "¼ cup water",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 cup sour cream",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "½ teaspoon onion powder",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Salt to taste",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Pepper to taste",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "In a small saucepan, sweat the onion gently with a pinch of salt and pepper until it becomes transparent.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Increase the heat and sauté until the onion becomes golden-brown and forms a sticky mass.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Add the water and crushed bouillon cube, and simmer until some of the water has evaporated and the liquid is thick.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Remove the pan from the heat and add the sour cream. Stir until smooth.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Add the onion powder and taste. Add salt and pepper if desired.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Refrigerate before serving.",
+     "line_type": "ol",
+     "section": "Procedure"
+    }
+   ]
+  }
+ },
+ {
+  "filename": "recipes/recipe_12_163.html",
+  "recipe_data": {
+   "url": "https://en.wikibooks.org/wiki/Cookbook:Pancetta_Fusilli_with_Herb_Shallot_Cream",
+   "title": "Pancetta Fusilli with Herb Shallot Cream",
+   "infobox": {
+    "category": "/wiki/Category:Pasta_recipes",
+    "servings": "4–6",
+    "time": null,
+    "difficulty": 3
+   },
+   "text_lines": [
+    {
+     "text": "250 g pancetta",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 tbsp butter",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 tsp minced garlic",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 lb (12–15 ea.) shallots",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "½ tsp sugar, salt, pepper",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1½ cups chicken stock",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "¼ cup heavy cream",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 cup tightly packed herbs (rosemary, sage, thyme, marjoram, parsley, basil)",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "500 g fusilli",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 tsp olive oil",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1½ cups parmigiano reggiano",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Place pancetta in a large sauté pan and cook over medium-low heat, stirring occasionally until crisp (about 15 minutes). Using a slotted spoon remove from pan and drain on paper towels. Set aside. Pour off all but 1 tbsp of the fat.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Add butter to the fat in the pan. Add garlic, shallots and sugar and season lightly with salt and pepper. Reduce heat to lowest setting and cook covered until shallots are soft and transparent about 15 minutes. Remove lid raise heat to medium high and cook stirring constantly until they have a deep golden-brown coating about 10 minutes. Do not allow to burn.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Add the stock and simmer until reduced by one-third, stirring to loosen brown bits from bottom of pan (about 7 minutes). The sauce can be prepared up to this point several hours ahead and kept covered in the refrigerator.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Bring a large pot of water to a boil for the pasta. Reheat the shallot mixture if it was prepared in advance. If using add cream to shallots and simmer for 2 minutes over high heat until sauce thickens slightly. Keep warm. Coarsely chop all but a small handful of herbs.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Cook pasta according to package directions. Drain and return to pot. Add chopped herbs to sauce and cook for another minute. Season to taste with salt and pepper.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Add pasta to sauce and toss together over low heat for 1 minute. As pasta and sauce heat, sauté remaining herbs in ½ tsp olive oil until crisp for garnish. Stir in pancetta and ½ cup of the grated cheese.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Divide the pasta among 4 bowls. Garnish with sautéed herbs. Serve remaining cheese on the side.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Given the strong and flavorful nature of this dish, when choosing a meat or other food to go along with this you must keep in mind that the two must not overpower each other. Grilling a small medallion of sirloin steak with garlic and red wine would go along perfectly with this, or perhaps a seared pork tenderloin medallion with white wine and ground pepper.",
+     "line_type": "ul",
+     "section": "Notes, tips, and variations"
+    }
+   ]
+  }
+ },
+ {
+  "filename": "recipes/recipe_13_098.html",
+  "recipe_data": {
+   "url": "https://en.wikibooks.org/wiki/Cookbook:Placenta_Stew",
+   "title": "Placenta Stew",
+   "infobox": {
+    "category": "/wiki/Category:Stew_recipes",
+    "servings": null,
+    "time": null,
+    "difficulty": 2
+   },
+   "text_lines": [
+    {
+     "text": "¾ fresh human placenta",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 potato, diced",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "4 tablespoons fresh parsley",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "2 carrots, chopped",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "3 celery, chopped",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 zucchini (courgette), chopped",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 tomato, chopped",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 onion, chopped",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 tablespoon flour",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 teaspoon salt",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "½ teaspoon powdered paprika",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 pinch ground cloves",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 pinch ground pepper",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "6–8 coriander seeds",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Oil",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Roll the placenta in a mix of the flour, salt, paprika, clove, pepper, and 6-8 coriander seeds.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Sauté the placenta in 2 tablespoons oil, then add the vegetables and about 1 litre of water.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Allow to boil, and then let simmer for an hour.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "As with any meat from uncontrolled sources (such as hunting or scavenging) people should be cautious of risks involved. Certain blood borne diseases can live in blood and tissue outside the body for some time. Be sure that sensible precautions have been taken.",
+     "line_type": "ul",
+     "section": "Warnings"
+    }
+   ]
+  }
+ },
+ {
+  "filename": "recipes/recipe_16_135.html",
+  "recipe_data": {
+   "url": "https://en.wikibooks.org/wiki/Cookbook:Spinach_and_Ricotta_Lasagna",
+   "title": "Spinach and Ricotta Lasagna",
+   "infobox": {
+    "category": "/wiki/Category:Pasta_recipes",
+    "servings": "12",
+    "time": "3 hours and 15 minutes",
+    "difficulty": 3
+   },
+   "text_lines": [
+    {
+     "text": "Lasagna is a well known baked Italian pasta dish.  This hearty, meatless recipe attempts to compose the tang of the tomato sauce with the creaminess of the ricotta and the sweetness of the spinach.",
+     "line_type": "p",
+     "section": null
+    },
+    {
+     "text": "This recipe is the assembly of four different preparations into a baked dish and is presented here as such.  While it might seem long, complicated and overwhelming, this recipe is fairly simple and not very involved while the result is almost guaranteed to impress.",
+     "line_type": "p",
+     "section": null
+    },
+    {
+     "text": "2 cans (56 oz) San Marzano or Roma tomatoes",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 head (about 12 cloves) garlic, peeled",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "¼ cup olive oil",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Salt",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "2 tubs (30 oz) ricotta",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "2 eggs",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "3 packages (27 oz) frozen spinach",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 lb lasagna pasta sheets",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "¾ lb shredded mozzarella",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Put a thick-bottomed pot over medium-low heat. Add the oil and garlic, and stir until fragrant and blisters begin to form.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Add the tomatoes, and reduce the heat to low.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Simmer until it has a sauce consistency and has reduced to about ⅔ the original volume (about 1½ hours).",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Turn off the heat and remove the garlic cloves to mash them with a fork. Add the garlic purée to the sauce.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Add salt to taste, cover, and let rest 30 minutes.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Pour the ricotta cheese onto a cheesecloth or tea towel in a strainer, and let drain for 30 minutes.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Combine the eggs and ricotta, and beat until creamy with a hand mixer.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Cover and reserve, ensuring it is at room temperature during assembly.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Thaw, drain, and press the liquid out of frozen spinach.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Reserve until ready to assemble.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Cook the pasta according to the manufacturer's directions, drain and place back into the pot with cold water.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Lay the sheets on a clean, wet tea towel and roll the cloth until ready to use.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Ladle sauce at the bottom of a 9x13-inch pan or dish and layer lasagna sheets.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Sparsely deposit spinach onto the noodles and apply cheese mixture with a rubber spatula.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Add more sauce and repeat the previous step until the pan is almost full and covered with a layer of lasagna.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Add sauce and cover with grated mozzarella.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Put the pan onto a tray and bake at 350°F for approximately 30 minutes, or to an internal temperature of 150°F.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Let rest for 15–20 minutes before serving.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "It is possible to prepare everything else while the sauce simmers.",
+     "line_type": "ul",
+     "section": "Notes, tips, and variations"
+    },
+    {
+     "text": "The stem-part of the tomatoes can be pinched out, to break the tomato apart without crushing it.",
+     "line_type": "ul",
+     "section": "Notes, tips, and variations"
+    },
+    {
+     "text": "Placing a wooden spoon transversely onto the pot before setting the lid on it allows evaporation and prevents splatter.",
+     "line_type": "ul",
+     "section": "Notes, tips, and variations"
+    },
+    {
+     "text": "The tomato sauce also works great on pizza.",
+     "line_type": "ul",
+     "section": "Notes, tips, and variations"
+    },
+    {
+     "text": "Using fresh spinach is not recommended.",
+     "line_type": "ul",
+     "section": "Notes, tips, and variations"
+    },
+    {
+     "text": "Laying the lasagna sheets in alternating directions (lengthwise, widthwise, lengthwise, etc.) increases structural strength.",
+     "line_type": "ul",
+     "section": "Notes, tips, and variations"
+    },
+    {
+     "text": "If presentation requires it, the lasagna can be broiled for a few minutes at the end of baking.",
+     "line_type": "ul",
+     "section": "Notes, tips, and variations"
+    }
+   ]
+  }
+ },
+ {
+  "filename": "recipes/recipe_17_109.html",
+  "recipe_data": {
+   "url": "https://en.wikibooks.org/wiki/Cookbook:Taco_Meat",
+   "title": "Taco Meat",
+   "infobox": {
+    "category": "/wiki/Category:Meat_recipes",
+    "servings": null,
+    "time": null,
+    "difficulty": 2
+   },
+   "text_lines": [
+    {
+     "text": "1 pound (about 500 g) ground beef or turkey",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 medium onion, finely chopped (or 1 ½ teaspoons onion powder)",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 medium tomato, chopped (or 1 small can of tomato sauce)",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 teaspoon chili powder (or ⅓ teaspoon each oregano, cumin, garlic powder)",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 teaspoon oregano (ground or leaf)",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "¼ teaspoon cumin",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 dash (⅛ teaspoon or less) pepper",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Brown beef and onion together. Drain grease.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Add the rest of the ingredients to the browned meat.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Stir well.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Heat this mixture thoroughly.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Add more tomato sauce if the mixture is dry.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Cover and simmer for 20 minutes, or less if the mixture begins to dry out.",
+     "line_type": "ol",
+     "section": "Procedure"
+    }
+   ]
+  }
+ },
+ {
+  "filename": "recipes/recipe_17_165.html",
+  "recipe_data": {
+   "url": "https://en.wikibooks.org/wiki/Cookbook:Texas_Brisket_Sandwiches",
+   "title": "Texas Brisket Sandwiches",
+   "infobox": {
+    "category": "/wiki/Category:Sandwich_recipes",
+    "servings": null,
+    "time": null,
+    "difficulty": 3
+   },
+   "text_lines": [
+    {
+     "text": "1 ea. (8 pounds) beef brisket, trimmed to ¼ inch of fat",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "2 tbsp salt",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "2 tbsp black peppercorns, cracked",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "¾ cup apple cider vinegar",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "¾ cup yellow mustard, divided",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "2 tsp cayenne pepper",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 tbsp garlic powder",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "¼ cup paprika",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "2 tbsp hot sauce",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "9 hamburger buns",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "3 tbsp molasses",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Large mesquite chunks",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Combine hot sauce, molasses, vinegar, and ¼ cup mustard. Pour into a spray bottle and set aside.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Coat brisket with ½ cup of the mustard. Set aside.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Combine seasonings and salt. Press mixture into both sides of brisket. Refrigerate overnight.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "The next day, heat up a smoker to 200°F with the mesquite chunks. Add brisket and cook 9 hours, spraying every 3 hours with vinegar mixture, and changing wood as needed to keep temperature at 200°F.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Remove brisket from smoker and let rest ½ hour. Separate along the fat line and slice thinly across the grain.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Finely chop slices and toss with remaining vinegar mixture. Place 1/9 into each bun and serve warm.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "If you don't have a smoker, just preheat your oven to 190°F. Place ¾ cup soaked mesquite chips in the bottom of a roasting pan and add a rack and your rubbed brisket. Cover tightly with foil and cook the same.",
+     "line_type": "ul",
+     "section": "Notes, tips, and variations"
+    }
+   ]
+  }
+ },
+ {
+  "filename": "recipes/recipe_19_016.html",
+  "recipe_data": {
+   "url": "https://en.wikibooks.org/wiki/Cookbook:Whole_Wheat_Waffles",
+   "title": "Whole Wheat Waffles",
+   "infobox": {
+    "category": "/wiki/Category:Breakfast_recipes",
+    "servings": null,
+    "time": "Prep: 10 minutesCooking:5 minutes per waffle",
+    "difficulty": 2
+   },
+   "text_lines": [
+    {
+     "text": "1¼ cups whole wheat flour",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 cup wheat germ",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "2 tablespoons white granulated sugar",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 tablespoon baking powder",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 tablespoon nutmeg",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "1 teaspoon salt",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "2 cups milk",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "½ cup vegetable oil",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "2 eggs",
+     "line_type": "ul",
+     "section": "Ingredients"
+    },
+    {
+     "text": "Heat waffle iron according to the manufacturer's directions.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Combine dry ingredients and mix well.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Add milk, vegetable oil, and eggs, and mix until smooth.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Pour 1 cup of batter onto the oiled waffle iron, and cook according to the manufacturer's directions.",
+     "line_type": "ol",
+     "section": "Procedure"
+    },
+    {
+     "text": "Waffles are generally served with butter melted on top, then sweet syrup.",
+     "line_type": "ul",
+     "section": "Notes, tips and variations"
+    },
+    {
+     "text": "Fruit may be spread on top.",
+     "line_type": "ul",
+     "section": "Notes, tips and variations"
+    }
+   ]
+  }
+ }
+]

@@ -9,11 +9,11 @@ Every name is in the form matching.canonical() produces.
 QUALIFIERS = frozenset(
     "fresh freshly organic boneless skinless kosher unsalted salted free-range extra virgin extra-virgin lean "
     "good quality finely coarsely roughly thinly thick thin low-sodium reduced-sodium unsweetened plain "
-    "granulated all-purpose all purpose ripe uncooked leftover optional additional more".split()
+    "granulated all-purpose all purpose ripe uncooked leftover optional additional more bone-in cut thick-cut thin-sliced some".split()
 )
 
 SPELLINGS = {
-    "chilli": "chili", "chile": "chili", "chillies": "chili", "yoghurt": "yogurt", "tinned": "canned",
+    "chilli": "chili", "chilly": "chili", "chile": "chili", "chillies": "chili", "yoghurt": "yogurt", "tinned": "canned",
     "prawn": "shrimp", "aubergine": "eggplant", "courgette": "zucchini", "capsicum": "bell pepper",
     "scallion": "green onion", "mayo": "mayonnaise", "parmigiano": "parmesan", "parmigiano-reggiano": "parmesan",
 }
@@ -39,7 +39,16 @@ ALIASES = {
     "chicken stock": "chicken broth", "beef stock": "beef broth", "vegetable stock": "vegetable broth",
     "canned chickpea": "chickpea", "streaky bacon": "bacon", "bacon strip": "bacon", "bacon slice": "bacon",
     "parmesan reggiano": "parmesan", "stick butter": "butter", "salmon fillet": "salmon", "celery stalk": "celery",
-    "celery rib": "celery", "celery stick": "celery", "head cabbage": "cabbage",
+    "celery rib": "celery",
+    "apple cider vinegar": "cider vinegar", "rice wine vinegar": "rice vinegar", "breadcrumb": "bread crumb",
+    "vanilla": "vanilla extract", "vanilla essence": "vanilla extract", "cayenne": "cayenne pepper",
+    "ground cayenne pepper": "cayenne pepper", "whole clove": "clove", "red chili powder": "chili powder",
+    "green chili pepper": "green chili", "red chili pepper": "red chili",
+    "chili": "chili pepper", "chicken bouillon": "chicken bouillon cube", "tomato puree": "tomato purée",
+    "ice cube": "ice", "superfine sugar": "sugar", "bleached flour": "flour", "ap flour": "flour",
+    "plain yogurt": "yogurt", "red chili flake": "red pepper flake", "chili flake": "red pepper flake",
+    "crushed red pepper flake": "red pepper flake", "grated parmesan": "parmesan", "sweet corn": "corn",
+    "oat flake": "rolled oat", "ground garlic": "garlic powder", "ginger root": "ginger", "celery stick": "celery", "head cabbage": "cabbage",
 }
 
 # "Cheddar cheese" and "cheddar" are the same thing; "cream cheese" and "cream" are not.
@@ -105,10 +114,10 @@ GIVES = {
 STAPLES = frozenset(
     ["salt", "black pepper", "white pepper", "water", "oil", "olive oil", "vegetable oil", "canola oil",
      "sunflower oil", "corn oil", "sugar", "flour", "baking powder", "baking soda", "cornstarch", "vinegar",
-     "white vinegar", "seasoning", "spice", "herb", "bay leaf", "nonstick cooking spray", "cooking spray"]
+     "white vinegar", "ice", "seasoning", "spice", "herb", "bay leaf", "nonstick cooking spray", "cooking spray"]
 )
 SPICES = frozenset(
-    ["allspice", "cardamom", "cayenne", "cayenne pepper", "chili flake", "chili powder", "cinnamon", "clove",
+    ["allspice", "cardamom", "cayenne", "cayenne pepper", "chili flake", "chili powder", "cinnamon", "cinnamon stick", "clove",
      "coriander", "coriander seed", "cumin", "cumin seed", "curry powder", "garam masala", "garlic powder",
      "ginger powder", "italian seasoning", "mace", "mustard powder", "nutmeg", "onion powder", "paprika",
      "red pepper flake", "crushed red pepper", "smoked paprika", "sweet paprika", "turmeric", "turmeric powder"]

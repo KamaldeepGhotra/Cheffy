@@ -42,6 +42,8 @@ def _singularize(word: str) -> str:
         return word[:-3] + "y"
     if word.endswith("oes"):
         return word[:-3] + "o"
+    if word.endswith(("ches", "shes", "sses", "xes")):
+        return word[:-2]
     if word.endswith("s"):
         return word[:-1]
     return word
@@ -61,6 +63,8 @@ def normalize_ingredient_name(raw: str) -> str:
 _MINCED_MEAT = re.compile(r"\bminced (beef|pork|lamb|chicken|turkey|meat)\b")
 _TEMPERATURE = re.compile(r"\b(?:hot|warm|lukewarm|boiling|ice|iced|ice-cold|tap|filtered) (?=water\b)")
 
+_HYPHENATED_PREP = re.compile(r"\b(?:freshly|finely|coarsely|roughly|thinly|store|hard|soft)-[a-z]+ ")
+
 _FAMILY_OF = {kind: general for general, kinds in FAMILIES.items() for kind in kinds}
 
 
@@ -70,11 +74,14 @@ def canonical(name: str) -> str:
     # "Minced" is normally prep, but minced beef is a different product from beef.
     text = _MINCED_MEAT.sub(r"ground \1", name.lower())
     text = _TEMPERATURE.sub("", text)
+    text = _HYPHENATED_PREP.sub("", text)
     words = normalize_ingredient_name(text).split()
     words = [word for word in words if word not in QUALIFIERS] or words
     words = " ".join(SPELLINGS.get(word, word) for word in words).split()
     if len(words) > 1 and words[-1] == "cheese" and words[-2] in NAMED_CHEESES:
         words.pop()
+    if len(words) == 2 and words[1] == "powder" and words[0] in SPICES:
+        words = ["ground", words[0]]
     key = " ".join(words)
     return ALIASES.get(key, key)
 
