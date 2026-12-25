@@ -144,6 +144,13 @@ class MealPlanEntryOut(BaseModel):
     recipe_name: str
     servings: int
     assigned_to: str | None
+    cooked_at: datetime | None
+
+
+class CookResult(BaseModel):
+    entry: MealPlanEntryOut
+    # Ingredients whose stock could not be converted, for a person to look at.
+    check: list[str]
 
 
 class MealPlanEntryUpdate(BaseModel):
