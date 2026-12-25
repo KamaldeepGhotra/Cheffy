@@ -10,7 +10,7 @@ Backend (Python 3.12; `rapidfuzz` does not build on newer interpreters):
 
 ```bash
 cd backend
-uv venv --python 3.12 && source .venv/bin/activate
+python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env   # then put your Gemini key in it
 uvicorn app.main:app --reload --port 8000
@@ -26,11 +26,18 @@ npm run dev
 
 Open http://localhost:5173. The frontend talks to http://localhost:8000 unless `VITE_API_URL` says otherwise.
 
+If another app already uses those ports, pick others and tell each side about the other:
+
+```bash
+ALLOWED_ORIGINS=http://localhost:5180 uvicorn app.main:app --reload --port 8010   # in backend/
+VITE_API_URL=http://localhost:8010 npm run dev -- --port 5180                     # in frontend/
+```
+
 Tests: `cd backend && python -m pytest` and `cd frontend && npm test`.
 
 ## Things that bite
 
-- **Delete `backend/cheffy.db` after any schema change.** Tables are created with `create_all`, which never alters an existing table. A stale file shows up as `OperationalError` about a missing column.
+- **Update `backend/cheffy.db` by hand after a schema change.** Tables are created with `create_all`, which never alters an existing table. Back the file up and `ALTER TABLE`, or delete it to start empty. A stale file shows up as `OperationalError` about a missing column.
 - **`uvicorn --reload` has been unreliable here.** If a backend change does not seem to take effect, stop the server fully and start it again before debugging anything else.
 - **There is no migration tool.** On the hosted database, a new column is a manual `ALTER TABLE` in the Supabase SQL editor, and a new table needs `alter table ... enable row level security` there too.
 
