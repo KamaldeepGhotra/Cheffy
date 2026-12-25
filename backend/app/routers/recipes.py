@@ -4,10 +4,10 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from app.auth import User, current_household, current_user
+from app.auth import User, current_household, current_user, locked_household
 from app.db import get_db
 from app.library import index
-from app.matching import canonical, is_staple, related, resolve_or_create_ingredient
+from app.matching import canonical, is_staple, normalize_ingredient_name, related, resolve_or_create_ingredient
 from app.models import Household, MealPlanEntry, Recipe, RecipeIngredient
 from app.recipe_import import draft_line, read_line, read_recipe
 from app.safe_fetch import FetchError, fetch_page
@@ -136,20 +136,26 @@ def preview_recipe(payload: RecipePreviewRequest, user: User = Depends(current_u
     return draft
 
 
-def _read_ingredients(db: Session, lines: list[str], known: list[RecipeIngredient]) -> list[RecipeIngredient]:
+def _read_ingredients(
+    db: Session, household_id: int, lines: list[str], known: list[RecipeIngredient]
+) -> list[RecipeIngredient]:
     # A line nobody touched keeps how it was read before, which for the library was more careful.
     before = {ri.raw_text: ri for ri in known}
+    read = {text: read_line(text) for text in lines if text not in before}
+    ids = {}
+    # In name order, so two kitchens adding the same new names can't each wait for the other.
+    for text in sorted(read, key=lambda text: normalize_ingredient_name(read[text][2])):
+        try:
+            ids[text] = resolve_or_create_ingredient(db, read[text][2], household_id).id
+        except ValueError:
+            raise HTTPException(status_code=422, detail=f"Which ingredient is this? {text}")
     rows = []
     for position, text in enumerate(lines):
         if text in before:
             old = before[text]
             ingredient_id, quantity, unit = old.ingredient_id, old.quantity, old.unit
         else:
-            quantity, unit, name = read_line(text)
-            try:
-                ingredient_id = resolve_or_create_ingredient(db, name).id
-            except ValueError:
-                raise HTTPException(status_code=422, detail=f"Which ingredient is this? {text}")
+            ingredient_id, (quantity, unit, _) = ids[text], read[text]
         rows.append(RecipeIngredient(
             ingredient_id=ingredient_id, quantity=quantity, unit=unit, raw_text=text, position=position))
     return rows
@@ -167,11 +173,11 @@ def _fill(recipe: Recipe, payload: RecipeSave, ingredients: list[RecipeIngredien
 @router.post("", response_model=RecipeOut, status_code=201)
 def save_recipe(
     payload: RecipeSave,
-    household: Household = Depends(current_household),
+    household: Household = Depends(locked_household),
     db: Session = Depends(get_db),
 ):
     recipe = Recipe(household_id=household.id, source="kitchen", servings_estimated=False)
-    _fill(recipe, payload, _read_ingredients(db, payload.ingredients, []))
+    _fill(recipe, payload, _read_ingredients(db, household.id, payload.ingredients, []))
     for name in NUTRIENTS:
         setattr(recipe, name, getattr(payload, name))
     if payload.source_url:
@@ -187,11 +193,11 @@ def save_recipe(
 def edit_recipe(
     recipe_id: int,
     payload: RecipeSave,
-    household: Household = Depends(current_household),
+    household: Household = Depends(locked_household),
     db: Session = Depends(get_db),
 ):
     original = get_recipe_or_404(db, recipe_id, household.id)
-    ingredients = _read_ingredients(db, payload.ingredients, original.ingredients)
+    ingredients = _read_ingredients(db, household.id, payload.ingredients, original.ingredients)
     unchanged = [ri.raw_text for ri in original.ingredients] == payload.ingredients
     # Nutrition is per serving: the same pot split differently can be worked out, a changed one can't.
     share = original.servings / payload.servings
@@ -218,7 +224,7 @@ def edit_recipe(
 @router.delete("/{recipe_id}", status_code=204)
 def delete_recipe(
     recipe_id: int,
-    household: Household = Depends(current_household),
+    household: Household = Depends(locked_household),
     db: Session = Depends(get_db),
 ):
     recipe = get_recipe_or_404(db, recipe_id, household.id)

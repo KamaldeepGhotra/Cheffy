@@ -19,3 +19,23 @@ def test_search_suggests_common_and_own_ingredients_only(client, other_client, d
     assert {match["name"] for match in body} == {"chicken breast", "chicken nugget"}
     assert "score" in body[0]
     assert [match["name"] for match in other] == ["chicken breast"]
+
+
+def test_another_kitchens_words_are_never_suggested(client, other_client, db_session):
+    for number in range(6):
+        saved = other_client.post("/recipes", json={
+            "name": f"R{number}", "servings": 1, "ingredients": ["1 chickenx"], "steps": []})
+        assert saved.status_code == 201
+    assert client.get("/ingredients/search", params={"q": "chickenx"}).json() == []
+    assert len(other_client.get("/ingredients/search", params={"q": "chickenx"}).json()) == 1
+
+
+def test_another_kitchens_misspelling_never_captures_yours(client, other_client):
+    def add(who, name):
+        body = who.post("/inventory", json={"ingredient_name": name, "quantity": 1, "unit": "each"}).json()
+        return body["ingredient_id"], body["ingredient_name"]
+
+    theirs = add(other_client, "chickken")
+    assert add(client, "chicken")[1] == "chicken"
+    # The very same name is the same thing, whoever typed it first.
+    assert add(client, "chickken") == theirs

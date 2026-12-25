@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
-from app.auth import current_household
+from app.auth import current_household, locked_household
 from app.db import get_db
 from app.matching import resolve_or_create_ingredient
 from app.models import Household, InventoryItem
@@ -32,11 +32,11 @@ def _get_item_or_404(db: Session, item_id: int, household_id: int) -> InventoryI
 def add_inventory_item(
     payload: InventoryItemCreate,
     response: Response,
-    household: Household = Depends(current_household),
+    household: Household = Depends(locked_household),
     db: Session = Depends(get_db),
 ):
     try:
-        ingredient = resolve_or_create_ingredient(db, payload.ingredient_name)
+        ingredient = resolve_or_create_ingredient(db, payload.ingredient_name, household.id)
     except ValueError:
         raise HTTPException(status_code=422, detail="Ingredient name is empty")
     unit = normalize_unit(payload.unit)
@@ -71,7 +71,7 @@ def list_inventory(household: Household = Depends(current_household), db: Sessio
 def update_inventory_item(
     item_id: int,
     payload: InventoryItemUpdate,
-    household: Household = Depends(current_household),
+    household: Household = Depends(locked_household),
     db: Session = Depends(get_db),
 ):
     item = _get_item_or_404(db, item_id, household.id)
@@ -100,7 +100,7 @@ def update_inventory_item(
 @router.delete("/{item_id}", status_code=204)
 def delete_inventory_item(
     item_id: int,
-    household: Household = Depends(current_household),
+    household: Household = Depends(locked_household),
     db: Session = Depends(get_db),
 ):
     item = _get_item_or_404(db, item_id, household.id)

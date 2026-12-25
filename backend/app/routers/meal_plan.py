@@ -1,7 +1,7 @@
 from datetime import date, datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from app.auth import current_household
+from app.auth import current_household, locked_household
 from app.cooking import deduct_stock, restore_stock
 from app.db import get_db
 from app.models import Household, MealPlanEntry, Profile
@@ -55,7 +55,7 @@ def get_week(
 @router.post("", response_model=MealPlanEntryOut, status_code=201)
 def add_entry(
     payload: MealPlanEntryCreate,
-    household: Household = Depends(current_household),
+    household: Household = Depends(locked_household),
     db: Session = Depends(get_db),
 ):
     get_recipe_or_404(db, payload.recipe_id, household.id)
@@ -71,7 +71,7 @@ def add_entry(
 def update_entry(
     entry_id: int,
     payload: MealPlanEntryUpdate,
-    household: Household = Depends(current_household),
+    household: Household = Depends(locked_household),
     db: Session = Depends(get_db),
 ):
     entry = _get_entry_or_404(db, entry_id, household.id)
@@ -89,7 +89,7 @@ def update_entry(
 @router.delete("/{entry_id}", status_code=204)
 def delete_entry(
     entry_id: int,
-    household: Household = Depends(current_household),
+    household: Household = Depends(locked_household),
     db: Session = Depends(get_db),
 ):
     entry = _get_entry_or_404(db, entry_id, household.id)
@@ -112,7 +112,7 @@ def _claim(db: Session, entry_id: int, cooked: bool) -> bool:
 @router.post("/{entry_id}/cook", response_model=CookResult)
 def cook_entry(
     entry_id: int,
-    household: Household = Depends(current_household),
+    household: Household = Depends(locked_household),
     db: Session = Depends(get_db),
 ):
     entry = _get_entry_or_404(db, entry_id, household.id)
@@ -127,7 +127,7 @@ def cook_entry(
 @router.delete("/{entry_id}/cook", response_model=MealPlanEntryOut)
 def undo_cook(
     entry_id: int,
-    household: Household = Depends(current_household),
+    household: Household = Depends(locked_household),
     db: Session = Depends(get_db),
 ):
     entry = _get_entry_or_404(db, entry_id, household.id)

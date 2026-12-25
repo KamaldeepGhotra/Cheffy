@@ -1,18 +1,22 @@
 import pytest
 
-from app.models import Ingredient
+from app.models import Ingredient, InventoryItem
 from app.matching import find_ingredient_matches, normalize_ingredient_name, resolve_or_create_ingredient
+from tests.conftest import HOME
+
+
+def in_stock(db_session, *names):
+    """Names this kitchen knows, because it has them."""
+    rows = [Ingredient(name=name) for name in names]
+    db_session.add_all(InventoryItem(ingredient=row, household_id=HOME, quantity=1, unit="each") for row in rows)
+    db_session.commit()
+    return rows
 
 
 def test_find_ingredient_matches_ranks_close_matches_first(db_session):
-    db_session.add_all([
-        Ingredient(name="chicken breast"),
-        Ingredient(name="chicken thigh"),
-        Ingredient(name="white rice"),
-    ])
-    db_session.commit()
+    in_stock(db_session, "chicken breast", "chicken thigh", "white rice")
 
-    matches = find_ingredient_matches(db_session, "chicken", limit=5)
+    matches = find_ingredient_matches(db_session, "chicken", HOME, limit=5)
 
     assert len(matches) > 0
     top_names = [m[0].name for m in matches[:2]]
@@ -21,17 +25,15 @@ def test_find_ingredient_matches_ranks_close_matches_first(db_session):
 
 
 def test_resolve_or_create_ingredient_reuses_close_match(db_session):
-    existing = Ingredient(name="chicken")
-    db_session.add(existing)
-    db_session.commit()
+    [existing] = in_stock(db_session, "chicken")
 
-    resolved = resolve_or_create_ingredient(db_session, "chickenn")
+    resolved = resolve_or_create_ingredient(db_session, "chickenn", HOME)
 
     assert resolved.id == existing.id
 
 
 def test_resolve_or_create_ingredient_creates_new_when_no_match(db_session):
-    resolved = resolve_or_create_ingredient(db_session, "dragonfruit", category="produce", default_unit="each")
+    resolved = resolve_or_create_ingredient(db_session, "dragonfruit", HOME, category="produce", default_unit="each")
 
     assert resolved.id is not None
     assert resolved.name == "dragonfruit"
@@ -90,7 +92,7 @@ def test_leading_parenthetical_does_not_empty_the_name():
 @pytest.mark.parametrize("raw", ["", "   ", "(", " - "])
 def test_blank_name_is_refused_rather_than_stored(db_session, raw):
     with pytest.raises(ValueError):
-        resolve_or_create_ingredient(db_session, raw)
+        resolve_or_create_ingredient(db_session, raw, HOME)
 
     assert db_session.query(Ingredient).count() == 0
 
@@ -107,12 +109,10 @@ def test_blank_name_is_refused_rather_than_stored(db_session, raw):
     ],
 )
 def test_prep_words_and_plurals_resolve_to_the_existing_row(db_session, stored, lookup):
-    existing = Ingredient(name=stored)
-    db_session.add(existing)
-    db_session.commit()
+    [existing] = in_stock(db_session, stored)
 
-    assert resolve_or_create_ingredient(db_session, lookup).id == existing.id
-    assert find_ingredient_matches(db_session, lookup, limit=1)[0][1] == 100
+    assert resolve_or_create_ingredient(db_session, lookup, HOME).id == existing.id
+    assert find_ingredient_matches(db_session, lookup, HOME, limit=1)[0][1] == 100
 
 
 @pytest.mark.parametrize(
@@ -125,18 +125,18 @@ def test_prep_words_and_plurals_resolve_to_the_existing_row(db_session, stored, 
     ],
 )
 def test_distinct_ingredients_stay_apart(db_session, first, second):
-    a = resolve_or_create_ingredient(db_session, first)
-    b = resolve_or_create_ingredient(db_session, second)
+    a = resolve_or_create_ingredient(db_session, first, HOME)
+    b = resolve_or_create_ingredient(db_session, second, HOME)
 
     assert a.id != b.id
     assert db_session.query(Ingredient).count() == 2
 
 
 def test_stored_name_is_normalized(db_session):
-    created = resolve_or_create_ingredient(db_session, "Large Eggs, beaten")
+    created = resolve_or_create_ingredient(db_session, "Large Eggs, beaten", HOME)
 
     assert created.name == "egg"
 
 
 def test_hummus_is_stored_as_hummus(db_session):
-    assert resolve_or_create_ingredient(db_session, "Hummus").name == "hummus"
+    assert resolve_or_create_ingredient(db_session, "Hummus", HOME).name == "hummus"

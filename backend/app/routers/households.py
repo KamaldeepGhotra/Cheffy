@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.auth import current_household, current_profile
+from app.auth import current_profile, locked_household
 from app.db import get_db
 from app.kitchens import me_out
 from app.models import Household, Profile
@@ -13,7 +13,7 @@ router = APIRouter(prefix="/households", tags=["households"])
 @router.patch("", response_model=MeOut)
 def rename_household(
     payload: HouseholdUpdate,
-    household: Household = Depends(current_household),
+    household: Household = Depends(locked_household),
     profile: Profile = Depends(current_profile),
     db: Session = Depends(get_db),
 ):

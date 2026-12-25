@@ -86,5 +86,18 @@ def current_profile(user: User = Depends(current_user), db: Session = Depends(ge
     return profile
 
 
+def locked_household(profile: Profile = Depends(current_profile), db: Session = Depends(get_db)) -> Household:
+    """The caller's kitchen, for requests that change it. They run one at a time per kitchen,
+    so nothing read after this can change before it is written back."""
+    while True:
+        household = (
+            db.query(Household).filter_by(id=profile.household_id).populate_existing().with_for_update().first())
+        # They may have changed kitchens while this waited its turn.
+        db.refresh(profile)
+        if household and household.id == profile.household_id:
+            return household
+        db.rollback()
+
+
 def current_household(profile: Profile = Depends(current_profile), db: Session = Depends(get_db)) -> Household:
     return db.get(Household, profile.household_id)

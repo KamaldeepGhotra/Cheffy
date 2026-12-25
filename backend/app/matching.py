@@ -3,7 +3,8 @@ from collections.abc import Iterable
 from functools import lru_cache
 
 from rapidfuzz import fuzz
-from sqlalchemy.orm import Session
+from sqlalchemy import func, or_, text
+from sqlalchemy.orm import Query, Session
 from app.ingredient_rules import (
     ALIASES,
     DRIED_HERBS,
@@ -15,7 +16,7 @@ from app.ingredient_rules import (
     SPICES,
     STAPLES,
 )
-from app.models import Ingredient
+from app.models import Ingredient, InventoryItem, Recipe, RecipeIngredient
 
 # Everything after the first of these is prep or packaging detail, not the ingredient.
 _CUT_AT = re.compile(r",|\(| - | or ")
@@ -132,13 +133,42 @@ def rank_by_name(candidates: Iterable[Ingredient], name: str) -> list[tuple[Ingr
     return scored
 
 
-def find_ingredient_matches(db: Session, name: str, limit: int = 5) -> list[tuple[Ingredient, float]]:
-    return rank_by_name(db.query(Ingredient), name)[:limit]
+# An ingredient in fewer library recipes than this is too odd to suggest while someone types.
+COMMON = 5
+
+
+def known_ingredients(db: Session, household_id: int) -> Query:
+    """The names a kitchen may be offered: common ones from the library, and its own.
+
+    Every kitchen shares the ingredients table, so the rest are words strangers typed.
+    """
+    common = (
+        db.query(RecipeIngredient.ingredient_id)
+        .join(Recipe, RecipeIngredient.recipe_id == Recipe.id)
+        .filter(Recipe.household_id.is_(None))
+        .group_by(RecipeIngredient.ingredient_id)
+        .having(func.count() >= COMMON)
+    )
+    in_stock = db.query(InventoryItem.ingredient_id).filter_by(household_id=household_id)
+    in_recipes = (
+        db.query(RecipeIngredient.ingredient_id)
+        .join(Recipe, RecipeIngredient.recipe_id == Recipe.id)
+        .filter(Recipe.household_id == household_id)
+    )
+    return db.query(Ingredient).filter(
+        or_(Ingredient.id.in_(common), Ingredient.id.in_(in_stock), Ingredient.id.in_(in_recipes)))
+
+
+def find_ingredient_matches(
+    db: Session, name: str, household_id: int, limit: int = 5
+) -> list[tuple[Ingredient, float]]:
+    return rank_by_name(known_ingredients(db, household_id), name)[:limit]
 
 
 def resolve_or_create_ingredient(
     db: Session,
     name: str,
+    household_id: int,
     category: str | None = None,
     default_unit: str | None = None,
     threshold: float = 90.0,
@@ -152,12 +182,17 @@ def resolve_or_create_ingredient(
         return exact
 
     # Catches typos. Only for names not known yet, so a real one never merges into a lookalike.
-    matches = find_ingredient_matches(db, name, limit=1)
+    matches = find_ingredient_matches(db, name, household_id, limit=1)
 
     if matches and matches[0][1] >= threshold:
         return matches[0][0]
 
-    new_ingredient = Ingredient(name=normalized, category=category, default_unit=default_unit)
-    db.add(new_ingredient)
-    db.flush()
-    return new_ingredient
+    # Another kitchen may be adding the same name right now. Whoever is second uses the first's row.
+    db.execute(
+        text(
+            "INSERT INTO ingredients (name, category, default_unit) VALUES (:name, :category, :default_unit) "
+            "ON CONFLICT (name) DO NOTHING"
+        ),
+        {"name": normalized, "category": category, "default_unit": default_unit},
+    )
+    return db.query(Ingredient).filter_by(name=normalized).one()
