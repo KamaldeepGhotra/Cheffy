@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db import get_db
+from app.demo import create_demo
 from app.kitchens import create_household, kitchen_name
 from app.models import Household, Profile
 
@@ -71,11 +72,14 @@ def current_profile(user: User = Depends(current_user), db: Session = Depends(ge
     profile = db.get(Profile, user.id)
     if profile:
         return profile
-    name = display_name(user)
     try:
-        household = create_household(db, kitchen_name(name))
-        profile = Profile(id=user.id, display_name=name, household_id=household.id)
-        db.add(profile)
+        if user.is_anonymous:
+            profile = create_demo(db, user.id)
+        else:
+            name = display_name(user)
+            household = create_household(db, kitchen_name(name))
+            profile = Profile(id=user.id, display_name=name, household_id=household.id)
+            db.add(profile)
         db.commit()
     except IntegrityError:
         # The app's first requests arrive together, and another one got here first.

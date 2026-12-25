@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy import text
 
@@ -150,3 +150,18 @@ def test_someone_joins_you_while_you_join_another(pg):
         assert pats_things.household_id == sign_in(f"pat{turn}").get("/me").json()["kitchen"]["id"]
         if kams.status_code == 409:
             assert pg.query(Recipe).filter_by(name=f"a{turn}").one().household_id == kam_id
+
+
+def test_demo_visitors_arriving_together(pg):
+    def visit(who):
+        return sign_in(who, is_anonymous=True, email=None).get("/me")
+
+    visit("old")
+    pg.query(Household).update({"created_at": datetime(2020, 1, 1)})
+    pg.commit()
+    # Each page load sends a few first requests, and they all find the old kitchen to clear.
+    answers = together(*[lambda who=who: visit(who) for who in ("one", "two", "three") * 3])
+    assert {answer.status_code for answer in answers} == {200}
+    pg.rollback()
+    assert {profile.id for profile in pg.query(Profile)} == {"one", "two", "three"}
+    assert pg.query(Household).count() == 3
