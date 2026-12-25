@@ -77,11 +77,10 @@ export default function GroceryListPage({ weekStart, onWeekChange }) {
   async function buy(line) {
     setActionError(null)
     setBusyKey(lineKey(line))
-    const optimistic = {
-      need: list.need.filter((l) => lineKey(l) !== lineKey(line)),
-      have: [...list.have, line],
-    }
-    setList(optimistic)
+    setList((prev) => ({
+      need: prev.need.filter((l) => lineKey(l) !== lineKey(line)),
+      have: [...prev.have, line],
+    }))
     try {
       await addInventoryItem({
         householdId: HOUSEHOLD_ID,
