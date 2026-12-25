@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from app.db import get_db
 from app.main import app
 from app.models import Ingredient, InventoryItem, MealPlanEntry, Recipe, RecipeIngredient
+from app.recipe_ranking import missing_ingredients
 
 
 @pytest.fixture()
@@ -166,3 +167,38 @@ def test_leftover_sliver_is_used_up_and_undo_still_restores_it(client, db_sessio
     assert stock(db_session) == []
     client.delete(f"/meal-plan/{entry_id}/cook")
     assert stock(db_session) == before
+
+
+def test_cook_skips_lines_without_an_amount(client, db_session):
+    entry_id = seed(db_session, [("parsley", None, None)], [("parsley", 1, "bunch")])
+    before = stock(db_session)
+    assert client.post(f"/meal-plan/{entry_id}/cook").json()["check"] == []
+    assert stock(db_session) == before
+
+
+def test_one_row_wanted_by_two_ingredients_is_used_once_and_restored(client, db_session):
+    entry_id = seed(
+        db_session, [("chicken", 400, "g"), ("chicken breast", 400, "g")], [("chicken breast", 500, "g")])
+    before = stock(db_session)
+    client.post(f"/meal-plan/{entry_id}/cook")
+    assert stock(db_session) == []
+    client.delete(f"/meal-plan/{entry_id}/cook")
+    assert stock(db_session) == before
+
+
+def test_ranking_groceries_and_cooking_agree(client, db_session):
+    needed = [
+        ("fresh coriander leaves", 1, "bunch"), ("chicken breast", 400, "g"), ("red onion", 1, "each"),
+        ("chicken stock", 2, "cup"), ("green onion", 2, "each"), ("salt", 1, "tsp"),
+    ]
+    on_hand = [("cilantro", 1, "bunch"), ("chicken", 400, "g"), ("onion", 1, "each")]
+    entry_id = seed(db_session, needed, on_hand)
+
+    missing = missing_ingredients([name for name, _, _ in needed], [name for name, _, _ in on_hand])
+    listed = client.get("/grocery-list", params={"household_id": "roommates", "week_start": "2026-09-07"}).json()
+
+    assert missing == ["chicken stock", "green onion"]
+    assert [line["ingredient_name"] for line in listed["need"]] == missing
+    assert [line["ingredient_name"] for line in listed["check"]] == ["salt"]
+    client.post(f"/meal-plan/{entry_id}/cook")
+    assert stock(db_session) == []

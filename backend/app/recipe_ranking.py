@@ -1,9 +1,15 @@
 from sqlalchemy.orm import Session
-from app.matching import find_ingredient_matches
+from app.matching import canonical, covers, find_ingredient_matches, is_staple
 from app.models import Recipe
 
 # Same bar resolve_or_create_ingredient uses to call two names the same ingredient.
 MATCH_THRESHOLD = 90.0
+
+
+def missing_ingredients(needed: list[str], stock: list[str]) -> list[str]:
+    """What a recipe needs that isn't in the kitchen. Staples are assumed to be there."""
+    on_hand = set().union(*(covers(canonical(name)) for name in stock))
+    return [name for name in needed if canonical(name) not in on_hand and not is_staple(name)]
 
 
 def compute_match(recipe: Recipe, on_hand_ingredient_ids: set[int]) -> tuple[float, list[str]]:

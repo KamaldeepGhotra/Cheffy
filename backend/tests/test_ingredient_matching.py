@@ -1,0 +1,80 @@
+import pytest
+
+from app.matching import canonical, is_staple, related, satisfies
+
+
+@pytest.mark.parametrize(
+    ("stock", "needed"),
+    [
+        ("chicken", "chicken breast"),
+        ("chicken breast", "chicken"),
+        ("cilantro", "fresh coriander leaves"),
+        ("scallions", "green onion"),
+        ("spring onions", "scallion"),
+        ("onion", "red onion"),
+        ("basmati rice", "rice"),
+        ("boneless skinless chicken breasts", "chicken breast"),
+        ("minced beef", "ground beef"),
+        ("beef mince", "lean ground beef"),
+        ("parmesan", "grated Parmesan cheese"),
+        ("extra virgin olive oil", "olive oil"),
+        ("prawns", "shrimp"),
+        ("lemon", "lemon juice"),
+        ("spaghetti", "pasta"),
+        ("red capsicum", "red bell pepper"),
+        ("whole milk", "milk"),
+        ("eggs", "egg yolks"),
+        ("chicken stock", "chicken broth"),
+    ],
+)
+def test_covers(stock, needed):
+    assert satisfies(stock, needed)
+
+
+@pytest.mark.parametrize(
+    ("stock", "needed"),
+    [
+        ("chicken", "chicken stock"),
+        ("tomato", "tomato sauce"),
+        ("tomato", "canned tomatoes"),
+        ("onion", "green onion"),
+        ("potato", "sweet potato"),
+        ("butter", "peanut butter"),
+        ("milk", "coconut milk"),
+        ("black pepper", "bell pepper"),
+        ("chicken thigh", "chicken breast"),
+        ("spaghetti", "penne"),
+        ("lemon juice", "lemon"),
+        ("cream", "cream cheese"),
+        ("ground beef", "beef"),
+        ("ground beef", "ground beet"),
+        ("rice", "rice vinegar"),
+        ("cilantro", "ground coriander"),
+        ("", "rice"),
+    ],
+)
+def test_does_not_cover(stock, needed):
+    assert not satisfies(stock, needed)
+
+
+@pytest.mark.parametrize("name", [
+    "salt", "Kosher salt", "freshly ground black pepper", "water", "warm water", "extra-virgin olive oil",
+    "all-purpose flour", "ground cumin", "dried oregano", "smoked paprika", "bay leaves", "granulated sugar",
+])
+def test_staples(name):
+    assert is_staple(name)
+
+
+@pytest.mark.parametrize("name", ["fresh basil", "garlic", "onion", "bell pepper", "butter", "cilantro", "rice"])
+def test_not_staples(name):
+    assert not is_staple(name)
+
+
+def test_related_names_another_cut():
+    assert related(["chicken thigh", "rice"], "chicken breast") == ["chicken thigh"]
+    assert related(["rice"], "chicken breast") == []
+
+
+def test_canonical_survives_odd_input():
+    assert canonical("") == ""
+    assert canonical("fresh") == "fresh"

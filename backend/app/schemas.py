@@ -108,6 +108,7 @@ class GroceryListRequest(BaseModel):
 
 
 class StockNote(BaseModel):
+    name: str
     quantity: float
     unit: str
 
@@ -115,8 +116,9 @@ class StockNote(BaseModel):
 class GroceryLine(BaseModel):
     ingredient_id: int
     ingredient_name: str
-    needed: float
-    unit: str
+    # Both null when no recipe gives an amount.
+    needed: float | None
+    unit: str | None
     recipes: list[str] = []
     # Stock in units that can't be compared with this line, e.g. "1 bag" against cups.
     also_have: list[StockNote] = []
@@ -125,6 +127,8 @@ class GroceryLine(BaseModel):
 class GroceryListResponse(BaseModel):
     have: list[GroceryLine]
     need: list[GroceryLine]
+    # Staples like salt and oil that aren't in inventory: probably there, just not tracked.
+    check: list[GroceryLine]
 
 
 class MealPlanEntryCreate(BaseModel):

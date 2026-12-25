@@ -2,29 +2,33 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date
 from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from app.db import get_db
+from app.ingredient_rules import WATER
+from app.matching import canonical, is_staple
 from app.models import InventoryItem, MealPlanEntry, Recipe
 from app.schemas import GroceryListRequest, GroceryListResponse, GroceryLine, StockNote
-from app.units import ENOUGH, from_base, normalize_unit, to_base
+from app.stock import Need, allocate
+from app.units import from_base, normalize_unit, to_base
 
 router = APIRouter(tags=["grocery"])
 
 
-# (ingredient id, kind of unit); amounts are in that kind's base unit.
-StockKey = tuple[int, str]
-
-
 @dataclass
-class _Need:
-    unit: str  # the first recipe's unit, which the line is shown in
+class _Line:
+    ingredient_id: int
     name: str
-    amount: float = 0.0
+    unit: str | None  # the first recipe's unit, which the line is shown in
+    amount: float | None = None  # in base units; None when no recipe gives an amount
     recipes: list[str] = field(default_factory=list)
 
+    def need(self) -> Need:
+        return Need(self.name, None if self.amount is None else from_base(self.amount, self.unit), self.unit)
 
-def _needs(db: Session, servings_by_recipe: dict[int, int]) -> dict[StockKey, _Need]:
-    needs: dict[StockKey, _Need] = {}
+
+def _lines(db: Session, servings_by_recipe: dict[int, int]) -> list[_Line]:
+    # One line per ingredient and kind of unit, whatever name each recipe uses for it.
+    lines: dict[tuple[str, str | None], _Line] = {}
     for recipe_id, servings in servings_by_recipe.items():
         recipe = db.query(Recipe).filter_by(id=recipe_id).first()
         if recipe is None:
@@ -32,13 +36,25 @@ def _needs(db: Session, servings_by_recipe: dict[int, int]) -> dict[StockKey, _N
         # Recipe quantities cover the whole recipe, so scale by the portions actually wanted.
         scale = servings / recipe.servings
         for ri in recipe.ingredients:
-            kind, amount = to_base(ri.quantity * scale, ri.unit)
-            need = needs.setdefault(
-                (ri.ingredient_id, kind), _Need(unit=normalize_unit(ri.unit), name=ri.ingredient.name))
-            need.amount += amount
-            if recipe.name not in need.recipes:
-                need.recipes.append(recipe.name)
-    return needs
+            name = ri.ingredient.name
+            if canonical(name) == WATER:
+                continue
+            if ri.quantity is None:
+                kind, amount, unit = None, None, None
+            else:
+                (kind, amount), unit = to_base(ri.quantity * scale, ri.unit), normalize_unit(ri.unit)
+            line = lines.setdefault((canonical(name), kind), _Line(ri.ingredient_id, name, unit))
+            if amount is not None:
+                line.amount = (line.amount or 0.0) + amount
+            if recipe.name not in line.recipes:
+                line.recipes.append(recipe.name)
+
+    # "Parsley to serve" needs no line of its own when another recipe says how much parsley.
+    for key, kind in [k for k in lines if k[1] is None]:
+        other = next((line for (k, other_kind), line in lines.items() if k == key and other_kind), None)
+        if other:
+            other.recipes += [name for name in lines.pop((key, kind)).recipes if name not in other.recipes]
+    return list(lines.values())
 
 
 def _build_list(
@@ -47,36 +63,40 @@ def _build_list(
     servings_by_recipe: dict[int, int],
     reserved_servings: dict[int, int] | None = None,
 ) -> GroceryListResponse:
-    items = db.query(InventoryItem).filter_by(household_id=household_id).all()
-    on_hand: dict[StockKey, float] = defaultdict(float)
-    for item in items:
-        kind, amount = to_base(item.quantity, item.unit)
-        on_hand[(item.ingredient_id, kind)] += amount
+    items = (
+        db.query(InventoryItem)
+        .options(joinedload(InventoryItem.ingredient))
+        .filter_by(household_id=household_id)
+        .order_by(InventoryItem.added_date, InventoryItem.id)
+        .all()
+    )
+    left: dict[int, float] = {}
+    allocate(items, [line.need() for line in _lines(db, reserved_servings or {})], left)
 
-    for key, reserved in _needs(db, reserved_servings or {}).items():
-        on_hand[key] = max(0.0, on_hand[key] - reserved.amount)
-
-    have: list[GroceryLine] = []
-    need: list[GroceryLine] = []
-    for (ingredient_id, kind), wanted in _needs(db, servings_by_recipe).items():
-        available = on_hand[(ingredient_id, kind)]
-        enough = available >= wanted.amount * ENOUGH
-        line = GroceryLine(
-            ingredient_id=ingredient_id,
-            ingredient_name=wanted.name,
+    lines = _lines(db, servings_by_recipe)
+    result = GroceryListResponse(have=[], need=[], check=[])
+    for line, got in zip(lines, allocate(items, [line.need() for line in lines], left)):
+        enough = not got.short if line.amount is not None else bool(got.unconvertible)
+        if enough:
+            group = result.have
+        elif is_staple(line.name) and not got.taken:
+            group = result.check
+        else:
+            group = result.need
+        needed = got.need.quantity if enough else got.short
+        group.append(GroceryLine(
+            ingredient_id=line.ingredient_id,
+            ingredient_name=line.name,
             # Rounded because going through grams and back turns 2 lb into 1.9999999999999998.
-            needed=round(from_base(wanted.amount if enough else wanted.amount - available, wanted.unit), 6),
-            unit=wanted.unit,
-            recipes=wanted.recipes,
+            needed=None if line.amount is None else round(needed, 6),
+            unit=line.unit,
+            recipes=line.recipes,
             also_have=[
-                StockNote(quantity=item.quantity, unit=item.unit)
-                for item in items
-                if item.ingredient_id == ingredient_id and to_base(item.quantity, item.unit)[0] != kind
-            ],
-        )
-        (have if enough else need).append(line)
-
-    return GroceryListResponse(have=have, need=need)
+                StockNote(name=item.ingredient.name, quantity=item.quantity, unit=item.unit)
+                for item in got.unconvertible
+            ] if line.amount is not None else [],
+        ))
+    return result
 
 
 def _servings_by_recipe(entries: list[MealPlanEntry]) -> dict[int, int]:

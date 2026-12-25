@@ -1,12 +1,9 @@
 from datetime import datetime
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.models import InventoryItem, MealPlanEntry
-from app.units import ENOUGH, from_base, to_base
-
-# Below this a row is empty; what is left is float noise.
-EMPTY = 1e-6
+from app.stock import EMPTY, Need, allocate
 
 
 def deduct_stock(db: Session, entry: MealPlanEntry) -> tuple[list[dict], list[str]]:
@@ -16,32 +13,21 @@ def deduct_stock(db: Session, entry: MealPlanEntry) -> tuple[list[dict], list[st
     those that ran short while there was also stock in a unit that can't be converted.
     """
     scale = entry.servings / entry.recipe.servings
+    needs = [
+        Need(ri.ingredient.name, None if ri.quantity is None else ri.quantity * scale, ri.unit)
+        for ri in entry.recipe.ingredients
+    ]
+    rows = (
+        db.query(InventoryItem)
+        .options(joinedload(InventoryItem.ingredient))
+        .filter_by(household_id=entry.household_id)
+        .order_by(InventoryItem.added_date, InventoryItem.id)
+        .all()
+    )
     deductions: list[dict] = []
     check: list[str] = []
-
-    for ri in entry.recipe.ingredients:
-        kind, needed = to_base(ri.quantity * scale, ri.unit)
-        remaining = needed
-        # Too little to matter, the same margin the grocery list allows.
-        margin = needed * (1 - ENOUGH)
-        rows = (
-            db.query(InventoryItem)
-            .filter_by(household_id=entry.household_id, ingredient_id=ri.ingredient_id)
-            .order_by(InventoryItem.added_date, InventoryItem.id)
-            .all()
-        )
-        uncomparable = False
-        for row in rows:
-            row_kind, available = to_base(row.quantity, row.unit)
-            if row_kind != kind:
-                uncomparable = True
-                continue
-            if remaining <= EMPTY:
-                continue
-            # Emptying a row takes its stored quantity, so undo restores it without rounding.
-            # A sliver left behind would show as "0 lb", so it goes too.
-            taken = row.quantity if available - remaining <= margin else from_base(remaining, row.unit)
-            remaining -= min(available, remaining)
+    for allocation in allocate(rows, needs):
+        for row, taken in allocation.taken:
             deductions.append({
                 "ingredient_id": row.ingredient_id,
                 "unit": row.unit,
@@ -51,10 +37,10 @@ def deduct_stock(db: Session, entry: MealPlanEntry) -> tuple[list[dict], list[st
             row.quantity -= taken
             if row.quantity < EMPTY:
                 db.delete(row)
-        # The session does not autoflush, and a recipe can list one ingredient twice.
-        db.flush()
-        if remaining > margin and uncomparable and ri.ingredient.name not in check:
-            check.append(ri.ingredient.name)
+        name = allocation.need.name
+        if allocation.short and allocation.unconvertible and name not in check:
+            check.append(name)
+    db.flush()
 
     return deductions, check
 
