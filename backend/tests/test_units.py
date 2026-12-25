@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from app.units import CANONICAL_UNITS, DEFAULT_UNIT, UNIT_VOCABULARY, normalize_unit
+from app.units import CANONICAL_UNITS, DEFAULT_UNIT, UNIT_VOCABULARY, from_base, normalize_unit, to_base
 
 
 @pytest.mark.parametrize(
@@ -75,3 +75,28 @@ def test_table_matches_frontend_units_js():
         for key, aliases in re.findall(r"(\w+): \[([^\]]*)\]", block)
     }
     assert frontend == CANONICAL_UNITS
+
+
+@pytest.mark.parametrize(
+    ("quantity", "unit", "kind", "amount"),
+    [
+        (2, "lb", "mass", 907.18474),
+        (1, "oz", "mass", 28.349523),
+        (1.5, "kg", "mass", 1500),
+        (1, "cup", "volume", 236.588),
+        (1, "tbsp", "volume", 14.7868),
+        (1, "tsp", "volume", 4.92892),
+        (2, "litres", "volume", 2000),
+        (3, "cloves", "clove", 3),
+        (1, "pinch", "pinch", 1),
+    ],
+)
+def test_to_base(quantity, unit, kind, amount):
+    got_kind, got = to_base(quantity, unit)
+    assert got_kind == kind
+    assert got == pytest.approx(amount, rel=1e-4)
+
+
+def test_from_base_round_trips():
+    for unit in UNIT_VOCABULARY:
+        assert from_base(to_base(2.5, unit)[1], unit) == pytest.approx(2.5)
