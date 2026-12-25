@@ -165,7 +165,6 @@ Changes made while building:
 
 From the final review. None blocks local use.
 
-- Editing a copy of an "about 4" recipe turns the guess into "serves 4".
 - Absurd input (thousands of digits, stray control characters) gets a server error instead of a message.
 - A very slow DNS server can hold a link request past the 10-second limit.
 - A few obsolete IPv6 ranges are not refused. No way to reach anything through them was found.

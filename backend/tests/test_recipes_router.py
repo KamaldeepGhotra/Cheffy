@@ -316,3 +316,10 @@ def test_search_finds_singular_and_plural_alike(client, db_session, word):
     found = names(search(client, q=word)["results"])
     assert len(found) == 2
     assert all(word[:3] in title.lower() for title in found)
+
+
+def test_a_guessed_number_of_servings_stays_a_guess_until_changed(client, db_session):
+    guessed = add_recipe(db_session, "Guess", ["rice"], servings=4, servings_estimated=True)
+    copy = edit(client, guessed.id, servings=4).json()
+    assert copy["servings_estimated"] is True
+    assert edit(client, copy["id"], servings=6).json()["servings_estimated"] is False

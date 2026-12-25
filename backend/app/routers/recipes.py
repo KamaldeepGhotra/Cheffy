@@ -155,14 +155,13 @@ def _fill(recipe: Recipe, payload: RecipeSave, ingredients: list[RecipeIngredien
     recipe.kind = payload.kind
     recipe.minutes = payload.minutes
     recipe.servings = payload.servings
-    recipe.servings_estimated = False
     recipe.instructions = "\n".join(payload.steps)
     recipe.ingredients = ingredients
 
 
 @router.post("", response_model=RecipeOut, status_code=201)
 def save_recipe(payload: RecipeSave, db: Session = Depends(get_db)):
-    recipe = Recipe(household_id=payload.household_id, source="kitchen")
+    recipe = Recipe(household_id=payload.household_id, source="kitchen", servings_estimated=False)
     _fill(recipe, payload, _read_ingredients(db, payload.ingredients, []))
     for name in NUTRIENTS:
         setattr(recipe, name, getattr(payload, name))
@@ -187,6 +186,7 @@ def edit_recipe(recipe_id: int, payload: RecipeSave, db: Session = Depends(get_d
         for name in NUTRIENTS
     }
 
+    still_a_guess = original.servings_estimated and original.servings == payload.servings
     recipe = original
     if original.household_id is None:
         recipe = Recipe(
@@ -194,6 +194,7 @@ def edit_recipe(recipe_id: int, payload: RecipeSave, db: Session = Depends(get_d
             source_name=original.source_name, source_url=original.source_url)
         db.add(recipe)
     _fill(recipe, payload, ingredients)
+    recipe.servings_estimated = still_a_guess
     for name, value in nutrition.items():
         setattr(recipe, name, value)
     db.commit()

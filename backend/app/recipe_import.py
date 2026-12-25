@@ -37,6 +37,9 @@ for _name, _value in {**_OTHER_UNITS, **_CONVERTED}.items():
     _UNITS[{"leaf": "leaves", "pinch": "pinches", "dash": "dashes"}.get(_name, f"{_name}s")] = _value
 _UNIT = re.compile(
     rf"(?:(?:large|small|medium|heaping|heaped|level|rounded|big|good)\s+)?({'|'.join(sorted(map(re.escape, _UNITS), key=len, reverse=True))})\b\.?\s*", re.I)
+_WORDS = {word: str(number) for number, word in enumerate("one two three four five six seven eight nine ten eleven twelve".split(), 1)}
+_LENGTH = rf"(?:{_NUMBER})\s*-?\s*(?:inch(?:es)?|cm)\b(?:\s*/\s*(?:{_NUMBER})\s*-?\s*(?:inch(?:es)?|in|cm)\b)?\s*"
+_PACKING = re.compile(r"\b(?:(?:firmly|lightly|tightly|loosely)[ -])?packed\s+|-sized?\b", re.I)
 _TRAILING = re.compile(r"\s+(?:to taste|to serve|as needed|for (?:\w+ )?(?:serving|garnish|frying|greasing|dusting|topping)|if desired)\b.*", re.I)
 
 
@@ -64,8 +67,15 @@ def read_line(text: str) -> tuple[float | None, str | None, str]:
         rest = shorter
     rest = re.sub(r"[()]", " ", rest)
     rest = re.sub(r"^[^\w.]+", "", re.sub(r"\s+", " ", rest)).strip()
+    rest = _PACKING.sub("", rest)
+    # How long a piece is says nothing about how many: "1-inch piece ginger" is one piece.
+    rest = re.sub(rf"^{_LENGTH}(?={_UNIT.pattern})", "1 ", rest, flags=re.I)
+    rest = re.sub(_LENGTH, "", rest, flags=re.I)
+    rest = re.sub(r"^(\d+)\s*[x×]\s*(?=\d)", r"\1 ", rest)  # 2 x 400g cans
+    rest = re.sub(rf"^({'|'.join(_WORDS)})\b", lambda m: _WORDS[m[1].lower()], rest, flags=re.I)
     # "a pinch of salt", but not "a la carte".
     rest = re.sub(rf"^an? (?={_UNIT.pattern})", "1 ", rest, flags=re.I)
+    rest = re.sub(r"^(?=(?:pinch|dash|handful)\s)", "1 ", rest, flags=re.I)
 
     quantity = unit = None
     amount = _AMOUNT.match(rest)
