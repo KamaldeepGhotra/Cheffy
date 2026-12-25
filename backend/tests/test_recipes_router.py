@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.db import get_db
 from app.main import app
+from app.safe_fetch import FetchError
 from app.models import Ingredient, InventoryItem, MealPlanEntry, Recipe, RecipeIngredient
 
 
@@ -196,3 +197,113 @@ def test_delete(client, db_session):
     assert client.delete(f"/recipes/{mine.id}", params=params).status_code == 204
     assert names(search(client)["results"]) == ["Library"]
     assert db_session.query(RecipeIngredient).count() == 1
+
+
+NEW = {
+    "household_id": "roommates", "name": " Weeknight chili ", "servings": 4, "minutes": 40,
+    "ingredients": ["1 lb ground beef", "2 cans kidney beans, drained", "salt to taste"],
+    "steps": ["Brown the beef.", "Add the rest."],
+}
+
+
+def test_preview_reads_a_link(client, monkeypatch):
+    page = """<script type="application/ld+json">{"@type": "Recipe", "name": "Soup",
+        "recipeIngredient": ["2 onions"], "recipeInstructions": "Boil."}</script>"""
+    monkeypatch.setattr("app.routers.recipes.fetch_page", lambda url: page)
+    body = client.post("/recipes/preview", json={"url": "https://x.test/soup"}).json()
+    assert (body["name"], body["steps"], body["source_url"]) == ("Soup", ["Boil."], "https://x.test/soup")
+    assert body["ingredients"][0]["name"] == "onion"
+
+
+def test_preview_explains_what_went_wrong(client, monkeypatch):
+    monkeypatch.setattr("app.routers.recipes.fetch_page", lambda url: "<p>Hi</p>")
+    empty = client.post("/recipes/preview", json={"url": "https://x.test/"})
+    assert (empty.status_code, "No recipe" in empty.json()["detail"]) == (422, True)
+
+    def refuse(url):
+        raise FetchError("That site couldn't be found")
+
+    monkeypatch.setattr("app.routers.recipes.fetch_page", refuse)
+    refused = client.post("/recipes/preview", json={"url": "https://x.test/"})
+    assert (refused.status_code, refused.json()["detail"]) == (422, "That site couldn't be found")
+
+
+def test_preview_reads_typed_lines(client):
+    lines = client.post("/recipes/preview", json={"ingredients": ["2 cups rice", "12"]}).json()["ingredients"]
+    assert [(line["name"], line["unclear"]) for line in lines] == [("rice", False), ("", True)]
+
+
+def test_save_a_recipe(client, db_session):
+    response = client.post("/recipes", json={**NEW, "source_url": "https://www.x.test/chili", "calories": 500, "protein": 30})
+    assert response.status_code == 201
+    body = response.json()
+    assert (body["name"], body["mine"], body["servings_estimated"], body["calories"]) == ("Weeknight chili", True, False, 500)
+    assert (body["source_name"], body["source_url"]) == ("x.test", "https://www.x.test/chili")
+    assert [(i["raw_text"], i["ingredient_name"], i["quantity"], i["unit"]) for i in body["ingredients"]] == [
+        ("1 lb ground beef", "ground beef", 1, "lb"),
+        ("2 cans kidney beans, drained", "kidney bean", 2, "can"),
+        ("salt to taste", "salt", None, None),
+    ]
+    assert body["steps"] == NEW["steps"]
+    assert names(home(client)["mine"]) == ["Weeknight chili"]
+    assert client.get(f"/recipes/{body['id']}", params={"household_id": "other"}).status_code == 404
+
+
+@pytest.mark.parametrize("change", [
+    {"name": "  "}, {"ingredients": []}, {"ingredients": ["  "]}, {"ingredients": ["("]}, {"servings": 0},
+    {"source_url": "javascript:alert(1)"}, {"source_url": "ftp://x.test/a"}, {"source_url": "https://"}, {"name": "x" * 201},
+])
+def test_save_refuses_bad_input(client, db_session, change):
+    assert client.post("/recipes", json={**NEW, **change}).status_code == 422
+    assert db_session.query(Recipe).count() == 0
+
+
+def test_a_step_with_line_breaks_stays_one_step(client):
+    body = client.post("/recipes", json={**NEW, "steps": ["Chop\nfinely.", " "]}).json()
+    assert body["steps"] == ["Chop finely."]
+
+
+def edit(client, recipe_id, **changes):
+    return client.patch(f"/recipes/{recipe_id}", json={**NEW, **changes})
+
+
+def test_edit_your_own_recipe(client, db_session):
+    saved = client.post("/recipes", json={**NEW, "calories": 500, "protein": 30}).json()
+    body = edit(client, saved["id"], name="Chili", servings=8).json()
+    # The same pot shared by twice as many people.
+    assert (body["id"], body["name"], body["servings"], body["calories"], body["protein"]) == (saved["id"], "Chili", 8, 250, 15)
+    body = edit(client, saved["id"], servings=8, ingredients=["1 lb ground beef"]).json()
+    assert len(body["ingredients"]) == 1
+    assert (body["calories"], body["protein"]) == (None, None)
+    assert db_session.query(RecipeIngredient).count() == 1
+
+
+def test_editing_a_library_recipe_makes_your_own_copy(client, db_session):
+    original = add_recipe(
+        db_session, "Original", ["rice"], kind="side", library_key="k", servings=4, servings_estimated=True,
+        source_name="Wikibooks", source_url="https://en.wikibooks.org/wiki/Cookbook:X")
+    # Read by the better parser when the library was built, so an unchanged line keeps its reading.
+    original.ingredients[0].quantity, original.ingredients[0].unit = 225, "g"
+    entry = MealPlanEntry(household_id="roommates", week_start=date(2026, 9, 7), recipe_id=original.id, servings=1)
+    db_session.add(entry)
+    db_session.commit()
+
+    body = edit(client, original.id, name="Mine", kind="side", ingredients=["1 rice", "2 eggs"]).json()
+
+    assert body["id"] != original.id
+    assert (body["mine"], body["source_name"], body["source_url"], body["kind"]) == (
+        True, "Wikibooks", "https://en.wikibooks.org/wiki/Cookbook:X", "side")
+    assert [(i["quantity"], i["unit"]) for i in body["ingredients"]] == [(225, "g"), (2, "each")]
+    db_session.refresh(original)
+    assert (original.name, len(original.ingredients), entry.recipe_id) == ("Original", 1, original.id)
+    assert names(search(client)["results"]) == ["Mine"]
+    assert names(client.get("/recipes", params={"household_id": "other"}).json()["results"]) == ["Original"]
+
+
+def test_edit_refusals(client, db_session):
+    theirs = add_recipe(db_session, "Theirs", ["rice"], household_id="other")
+    assert edit(client, theirs.id).status_code == 404
+    mine = add_recipe(db_session, "Mine", ["rice"], household_id="roommates")
+    assert edit(client, mine.id, ingredients=["("]).status_code == 422
+    db_session.refresh(mine)
+    assert (mine.name, len(mine.ingredients)) == ("Mine", 1)

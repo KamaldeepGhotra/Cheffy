@@ -48,7 +48,7 @@ ALIASES = {
     "ice cube": "ice", "superfine sugar": "sugar", "bleached flour": "flour", "ap flour": "flour",
     "plain yogurt": "yogurt", "red chili flake": "red pepper flake", "chili flake": "red pepper flake",
     "crushed red pepper flake": "red pepper flake", "grated parmesan": "parmesan", "sweet corn": "corn",
-    "oat flake": "rolled oat", "ground garlic": "garlic powder", "ginger root": "ginger", "celery stick": "celery", "head cabbage": "cabbage",
+    "oat flake": "rolled oat", "ground garlic": "garlic powder", "soured cream": "sour cream", "ginger root": "ginger", "celery stick": "celery", "head cabbage": "cabbage",
 }
 
 # "Cheddar cheese" and "cheddar" are the same thing; "cream cheese" and "cream" are not.

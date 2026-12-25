@@ -1,7 +1,10 @@
-from typing import Literal
-
-from pydantic import BaseModel, Field, model_validator
 from datetime import date, datetime
+from typing import Annotated, Literal
+from urllib.parse import urlsplit
+
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints, model_validator
+
+RecipeKind = Literal["meal", "side", "bread", "dessert", "drink"]
 
 
 class IngredientMatch(BaseModel):
@@ -98,6 +101,65 @@ class RecipeOut(BaseModel):
     ingredients: list[RecipeIngredientOut]
     missing: list[str]
     mine: bool
+
+
+class DraftLine(BaseModel):
+    text: str
+    quantity: float | None
+    unit: str | None
+    name: str
+    # Probably misread, so the form asks the person to look at it.
+    unclear: bool
+
+
+# A recipe read from a page, or lines someone typed. Nothing is saved yet.
+class Draft(BaseModel):
+    name: str = ""
+    servings: int | None = None
+    minutes: int | None = None
+    ingredients: list[DraftLine] = []
+    steps: list[str] = []
+    calories: float | None = None
+    protein: float | None = None
+    fat: float | None = None
+    carbs: float | None = None
+    source_url: str | None = None
+    source_name: str | None = None
+
+
+class RecipePreviewRequest(BaseModel):
+    """Either a link to read, or ingredient lines someone typed."""
+    url: str | None = Field(default=None, max_length=2000)
+    ingredients: list[Annotated[str, Field(max_length=500)]] = Field(default=[], max_length=100)
+
+
+def _web_link(value: str) -> str:
+    parts = urlsplit(value)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise ValueError("Only links to web pages can be saved")
+    return value
+
+
+def _filled(values: list[str]) -> list[str]:
+    # One line each: steps are stored separated by line breaks.
+    return [text for text in (" ".join(value.split()) for value in values) if text]
+
+
+class RecipeSave(BaseModel):
+    household_id: str
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    kind: RecipeKind = "meal"
+    servings: int = Field(ge=1, le=100)
+    minutes: int | None = Field(default=None, ge=1, le=20_000)
+    ingredients: Annotated[
+        list[Annotated[str, Field(max_length=500)]], AfterValidator(_filled), Field(min_length=1, max_length=100)]
+    steps: Annotated[list[Annotated[str, Field(max_length=2000)]], AfterValidator(_filled), Field(max_length=100)] = []
+    source_url: Annotated[str, Field(max_length=2000), AfterValidator(_web_link)] | None = None
+    # Per serving, as the page stated them.
+    calories: float | None = Field(default=None, ge=0)
+    protein: float | None = Field(default=None, ge=0)
+    fat: float | None = Field(default=None, ge=0)
+    carbs: float | None = Field(default=None, ge=0)
 
 
 class GroceryListRequest(BaseModel):
