@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   addMealPlanEntry,
+  cookMealPlanEntry,
   deleteMealPlanEntry,
   getMealPlan,
   listRecipes,
+  uncookMealPlanEntry,
   updateMealPlanEntry,
 } from '../api.js'
 import WeekNav from '../components/WeekNav.jsx'
 import { DAY_NAMES, dayOfWeek, formatDay, toISODate } from '../week.js'
 import { MEMBERS, getMe } from '../me.js'
+import { plannedEntry } from '../planState.js'
 import './plan.css'
 
 const HOUSEHOLD_ID = 'roommates'
@@ -21,6 +24,29 @@ function servingsLabel(count) {
   return `${count} ${count === 1 ? 'serving' : 'servings'}`
 }
 
+function Stepper({ entry, busy, onChange }) {
+  const locked = busy || Boolean(entry.cooked_at)
+  return (
+    <span className="stepper" aria-label="Servings">
+      <button type="button" onClick={() => onChange(entry.servings - 1)} disabled={locked || entry.servings <= 1} aria-label="One serving less">−</button>
+      <span>{entry.servings}</span>
+      <button type="button" onClick={() => onChange(entry.servings + 1)} disabled={locked} aria-label="One serving more">+</button>
+    </span>
+  )
+}
+
+function CookButton({ entry, busy, onCook, onUndo }) {
+  if (!entry.cooked_at) {
+    return <button type="button" className="chip" onClick={onCook} disabled={busy}>Cooked it</button>
+  }
+  return (
+    <span className="cooked">
+      <span className="badge badge-success">Cooked ✓</span>
+      <button type="button" className="btn btn-ghost" onClick={onUndo} disabled={busy}>Undo</button>
+    </span>
+  )
+}
+
 export default function MealPlanPage({ weekStart, onWeekChange }) {
   const [entries, setEntries] = useState(null)
   const [loadError, setLoadError] = useState(null)
@@ -29,13 +55,14 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
   const [adding, setAdding] = useState(null)
   const [selectedId, setSelectedId] = useState(null)
   const [busyId, setBusyId] = useState(null)
+  const [toCheck, setToCheck] = useState([])
 
   const weekKey = toISODate(weekStart)
   // The week on screen now. A slow answer for a week already left must not land on this one.
   const shownWeek = useRef(weekKey)
   shownWeek.current = weekKey
   const planned = (entries ?? []).filter((e) => e.day == null)
-  const selected = planned.find((e) => e.id === selectedId) ?? null
+  const selected = planned.find((e) => e.id === selectedId && !e.cooked_at) ?? null
 
   async function refresh() {
     setLoadError(null)
@@ -55,19 +82,25 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
     setEntries(null)
     setSelectedId(null)
     setAdding(null)
+    setActionError(null)
+    setToCheck([])
     refresh()
   }, [weekKey])
+
+  // entries is null while another week loads, so there may be nothing to replace.
+  function replaceEntry(updated) {
+    setEntries((prev) => prev && prev.map((e) => (e.id === updated.id ? updated : e)))
+  }
 
   // Show the change at once and put the old entry back if the server refuses it.
   async function patch(entry, fields) {
     setActionError(null)
     setBusyId(entry.id)
-    setEntries((prev) => prev.map((e) => (e.id === entry.id ? { ...e, ...fields } : e)))
+    replaceEntry({ ...entry, ...fields })
     try {
-      const updated = await updateMealPlanEntry(entry.id, fields)
-      setEntries((prev) => prev.map((e) => (e.id === updated.id ? updated : e)))
+      replaceEntry(await updateMealPlanEntry(entry.id, fields))
     } catch (err) {
-      setEntries((prev) => prev.map((e) => (e.id === entry.id ? entry : e)))
+      replaceEntry(entry)
       setActionError(err.message)
     } finally {
       setBusyId(null)
@@ -86,7 +119,7 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
     setBusyId(entry.id)
     try {
       await deleteMealPlanEntry(entry.id)
-      setEntries((prev) => prev.filter((e) => e.id !== entry.id))
+      setEntries((prev) => prev && prev.filter((e) => e.id !== entry.id))
       if (selectedId === entry.id) setSelectedId(null)
     } catch (err) {
       setActionError(err.message)
@@ -95,14 +128,47 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
     }
   }
 
+  async function cook(entry) {
+    setActionError(null)
+    setBusyId(entry.id)
+    try {
+      const { entry: updated, check } = await cookMealPlanEntry(entry.id)
+      replaceEntry(updated)
+      if (selectedId === entry.id) setSelectedId(null)
+      if (shownWeek.current === weekKey) setToCheck(check)
+    } catch (err) {
+      setActionError(err.message)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  async function undoCook(entry) {
+    setActionError(null)
+    setBusyId(entry.id)
+    try {
+      replaceEntry(await uncookMealPlanEntry(entry.id))
+      setToCheck([])
+    } catch (err) {
+      setActionError(err.message)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   function startAdding(day) {
-    setAdding({ day, recipeId: recipes[0]?.id ?? '', assignedTo: getMe() ?? MEMBERS[0], servings: 1 })
+    setAdding({ day, recipeId: recipes[0]?.id ?? '', assignedTo: getMe() ?? MEMBERS[0], servings: recipes[0]?.servings ?? 1 })
+  }
+
+  function pickRecipe(recipeId) {
+    const recipe = recipes.find((r) => r.id === Number(recipeId))
+    setAdding({ ...adding, recipeId, servings: recipe?.servings ?? 1 })
   }
 
   // A recipe sitting in the tray is already an entry for this week. Adding it again would
   // make a second one, and the grocery list counts every entry — so move it instead.
   function plannedMatch(recipeId) {
-    return planned.find((entry) => entry.recipe_id === Number(recipeId)) ?? null
+    return plannedEntry(planned, Number(recipeId))
   }
 
   async function submitAdd(e) {
@@ -127,6 +193,7 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
         servings: Number(adding.servings),
         assignedTo: adding.assignedTo,
       })
+      if (shownWeek.current !== weekKey) return
       setEntries((prev) => [...(prev ?? []), created])
       setAdding(null)
     } catch (err) {
@@ -151,6 +218,13 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
         </div>
       )}
 
+      {toCheck.length > 0 && (
+        <div className="check-note" role="status">
+          <span>Check these yourself: {toCheck.join(', ')}</span>
+          <button type="button" className="btn btn-ghost" onClick={() => setToCheck([])}>Dismiss</button>
+        </div>
+      )}
+
       <section className="tray">
         <h3>Planned, no day yet</h3>
         {entries === null && !loadError && (
@@ -169,19 +243,25 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
         {planned.length > 0 && (
           <div className="tray-cards">
             {planned.map((entry) => (
-              <button
-                key={entry.id}
-                type="button"
-                className={`tray-card${entry.id === selectedId ? ' selected' : ''}`}
-                aria-pressed={entry.id === selectedId}
-                disabled={busyId === entry.id}
-                onClick={() => setSelectedId(entry.id === selectedId ? null : entry.id)}
-              >
-                <span className="tray-name">{entry.recipe_name}</span>
-                <span className="muted">
-                  {servingsLabel(entry.servings)}{entry.assigned_to ? ` · ${entry.assigned_to}` : ''}
+              <div key={entry.id} className={`tray-card${entry.id === selectedId ? ' selected' : ''}`}>
+                <button
+                  type="button"
+                  className="tray-select"
+                  aria-pressed={entry.id === selectedId}
+                  disabled={busyId === entry.id || Boolean(entry.cooked_at)}
+                  onClick={() => setSelectedId(entry.id === selectedId ? null : entry.id)}
+                >
+                  <span className="tray-name">{entry.recipe_name}</span>
+                  <span className="muted">
+                    {servingsLabel(entry.servings)}{entry.assigned_to ? ` · ${entry.assigned_to}` : ''}
+                  </span>
+                </button>
+                <span className="entry-controls">
+                  <Stepper entry={entry} busy={busyId === entry.id} onChange={(servings) => patch(entry, { servings })} />
+                  <CookButton entry={entry} busy={busyId === entry.id} onCook={() => cook(entry)} onUndo={() => undoCook(entry)} />
+                  <button type="button" className="btn btn-ghost" onClick={() => remove(entry)} disabled={busyId === entry.id} aria-label={`Remove ${entry.recipe_name}`}>×</button>
                 </span>
-              </button>
+              </div>
             ))}
           </div>
         )}
@@ -215,11 +295,8 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
                       >
                         {entry.assigned_to ?? 'Anyone'}
                       </button>
-                      <span className="stepper" aria-label="Servings">
-                        <button type="button" onClick={() => patch(entry, { servings: entry.servings - 1 })} disabled={busyId === entry.id || entry.servings <= 1} aria-label="One serving less">−</button>
-                        <span>{entry.servings}</span>
-                        <button type="button" onClick={() => patch(entry, { servings: entry.servings + 1 })} disabled={busyId === entry.id} aria-label="One serving more">+</button>
-                      </span>
+                      <Stepper entry={entry} busy={busyId === entry.id} onChange={(servings) => patch(entry, { servings })} />
+                      <CookButton entry={entry} busy={busyId === entry.id} onCook={() => cook(entry)} onUndo={() => undoCook(entry)} />
                       <button type="button" className="btn btn-ghost" onClick={() => remove(entry)} disabled={busyId === entry.id} aria-label={`Remove ${entry.recipe_name}`}>×</button>
                     </span>
                   </li>
@@ -228,7 +305,7 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
             )}
             {adding?.day === day && (
               <form className="add-entry" onSubmit={submitAdd}>
-                <select value={adding.recipeId} onChange={(e) => setAdding({ ...adding, recipeId: e.target.value })}>
+                <select value={adding.recipeId} onChange={(e) => pickRecipe(e.target.value)}>
                   {recipes.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                 </select>
                 <select value={adding.assignedTo} onChange={(e) => setAdding({ ...adding, assignedTo: e.target.value })}>

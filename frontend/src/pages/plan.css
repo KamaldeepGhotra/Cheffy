@@ -10,24 +10,33 @@
 .tray-card {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  gap: var(--space-2);
   width: 100%;
   min-height: var(--tap);
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow 160ms ease, border-color 160ms ease;
+}
+.tray-card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent), var(--shadow-sm); }
+.tray-card .entry-controls { flex-wrap: wrap; margin-left: 0; }
+.tray-select {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--text);
   text-align: left;
   cursor: pointer;
-  box-shadow: var(--shadow-sm);
-  transition: box-shadow 160ms ease, border-color 160ms ease, transform 120ms ease;
 }
-.tray-card:hover { box-shadow: var(--shadow); }
-.tray-card:active { transform: scale(0.99); }
-.tray-card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent), var(--shadow-sm); }
-.tray-card:disabled { opacity: 0.55; cursor: default; }
+.tray-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tray-select:disabled { cursor: default; }
 .tray-name { font-weight: 600; }
 .tray .hint { margin: var(--space-2) 0 0; font-size: var(--text-sm); }
 
@@ -51,4 +60,17 @@
 @media (max-width: 639px) {
   .entry-name { flex-basis: 100%; }
   .entry-controls { margin-left: 0; }
+}
+
+.cooked { display: inline-flex; align-items: center; gap: var(--space-1); }
+.check-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
+  border-radius: var(--radius);
+  color: var(--warning);
 }
