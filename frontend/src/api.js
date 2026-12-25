@@ -1,39 +1,93 @@
+import { getToken, refresh, signOut } from './session.js'
+
 const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 
+async function send(path, token, { body, headers, ...options }) {
+  try {
+    return await fetch(`${BASE_URL}${path}`, {
+      ...options,
+      headers: {
+        ...headers,
+        ...(token && { Authorization: `Bearer ${token}` }),
+        ...(body !== undefined && { 'Content-Type': 'application/json' }),
+      },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    })
+  } catch {
+    throw new Error("Can't reach Cheffy right now. Check your connection and try again.")
+  }
+}
+
 // Every call goes through here. `body` is a plain object and is sent as JSON.
-// Non-2xx responses throw an Error carrying the server's `detail` message;
+// Non-2xx responses throw an Error carrying the server's `detail` message and the status;
 // 204 responses resolve to undefined.
-async function request(path, { body, ...options } = {}) {
-  const response = await fetch(`${BASE_URL}${path}`, {
-    ...options,
-    ...(body !== undefined && {
-      headers: { 'Content-Type': 'application/json', ...options.headers },
-      body: JSON.stringify(body),
-    }),
-  })
+async function request(path, options = {}) {
+  let response = await send(path, await getToken(), options)
+  if (response.status === 401) {
+    // The token may just have run out. Throws, and stays signed in, if Supabase can't be reached.
+    const token = await refresh()
+    if (token) response = await send(path, token, options)
+    if (response.status === 401) await signOut()
+  }
   if (!response.ok) {
     const errorBody = await response.json().catch(() => ({}))
     const detail = typeof errorBody.detail === 'string' ? errorBody.detail : undefined
-    throw new Error(detail ?? (response.statusText || `Request failed with status ${response.status}`))
+    const error = new Error(detail ?? (response.statusText || `Request failed with status ${response.status}`))
+    error.status = response.status
+    throw error
   }
   if (response.status === 204) return undefined
   return response.json()
 }
 
-export async function addInventoryItem({ householdId, ingredientName, quantity, unit }) {
+// A free server sleeps when nobody uses it. Called while someone is still signing in.
+export function wakeServer() {
+  fetch(`${BASE_URL}/health`).catch(() => {})
+}
+
+// The signed-in person and their kitchen. The first call ever creates both.
+export async function getMe() {
+  return request('/me')
+}
+
+export async function updateMe(displayName) {
+  return request('/me', { method: 'PATCH', body: { display_name: displayName } })
+}
+
+export async function renameKitchen(name) {
+  return request('/households', { method: 'PATCH', body: { name } })
+}
+
+export async function resetInviteCode() {
+  return request('/households/invite-code', { method: 'POST' })
+}
+
+export async function getInvite(code) {
+  return request(`/households/invites/${encodeURIComponent(code)}`)
+}
+
+// Leave bringItems out when there was nothing to ask. A 409 means the kitchen changed since.
+export async function joinKitchen(code, bringItems) {
+  return request('/households/join', { method: 'POST', body: { code, bring_items: bringItems } })
+}
+
+export async function leaveKitchen() {
+  return request('/households/leave', { method: 'POST' })
+}
+
+export async function addInventoryItem({ ingredientName, quantity, unit }) {
   return request('/inventory', {
     method: 'POST',
-    body: { household_id: householdId, ingredient_name: ingredientName, quantity, unit },
+    body: { ingredient_name: ingredientName, quantity, unit },
   })
 }
 
-export async function listInventory(householdId) {
-  const params = new URLSearchParams({ household_id: householdId })
-  return request(`/inventory?${params}`)
+export async function listInventory() {
+  return request('/inventory')
 }
 
-export async function searchIngredients(householdId, query) {
-  const params = new URLSearchParams({ household_id: householdId, q: query })
+export async function searchIngredients(query) {
+  const params = new URLSearchParams({ q: query })
   return request(`/ingredients/search?${params}`)
 }
 
@@ -46,21 +100,20 @@ export async function updateInventoryItem(itemId, fields) {
   return request(`/inventory/${itemId}`, { method: 'PATCH', body: fields })
 }
 
-export async function getMealPlan(householdId, weekStart) {
-  const params = new URLSearchParams({ household_id: householdId, week_start: weekStart })
+export async function getMealPlan(weekStart) {
+  const params = new URLSearchParams({ week_start: weekStart })
   return request(`/meal-plan?${params}`)
 }
 
-export async function addMealPlanEntry({ householdId, weekStart, day, recipeId, servings, assignedTo }) {
+export async function addMealPlanEntry({ weekStart, day, recipeId, servings, assignedToId }) {
   return request('/meal-plan', {
     method: 'POST',
     body: {
-      household_id: householdId,
       week_start: weekStart,
       day,
       recipe_id: recipeId,
       servings,
-      assigned_to: assignedTo,
+      assigned_to_id: assignedToId,
     },
   })
 }
@@ -69,7 +122,7 @@ export async function deleteMealPlanEntry(entryId) {
   return request(`/meal-plan/${entryId}`, { method: 'DELETE' })
 }
 
-// Fields left out are left alone; pass null to clear day or assigned_to.
+// Fields left out are left alone; pass null to clear day or assigned_to_id.
 export async function updateMealPlanEntry(entryId, fields) {
   return request(`/meal-plan/${entryId}`, { method: 'PATCH', body: fields })
 }
@@ -84,8 +137,8 @@ export async function uncookMealPlanEntry(entryId) {
 }
 
 // Filters left out are off. Recipes that don't state a value never match a filter on it.
-export async function searchRecipes({ householdId, q, maxMinutes, nutrition = [], kind, page = 1 }) {
-  const params = new URLSearchParams({ household_id: householdId, q, page })
+export async function searchRecipes({ q, maxMinutes, nutrition = [], kind, page = 1 }) {
+  const params = new URLSearchParams({ q, page })
   if (maxMinutes) params.set('max_minutes', maxMinutes)
   if (kind) params.set('kind', kind)
   for (const value of nutrition) params.append('nutrition', value)
@@ -93,14 +146,12 @@ export async function searchRecipes({ householdId, q, maxMinutes, nutrition = []
 }
 
 // The sections of the Recipes tab, ranked by what is in the kitchen.
-export async function getRecipeHome(householdId) {
-  const params = new URLSearchParams({ household_id: householdId })
-  return request(`/recipes/home?${params}`)
+export async function getRecipeHome() {
+  return request('/recipes/home')
 }
 
-export async function getRecipe(householdId, recipeId) {
-  const params = new URLSearchParams({ household_id: householdId })
-  return request(`/recipes/${recipeId}?${params}`)
+export async function getRecipe(recipeId) {
+  return request(`/recipes/${recipeId}`)
 }
 
 // Reads a recipe from `url`, or ingredient lines someone typed. Saves nothing.
@@ -117,16 +168,14 @@ export async function updateRecipe(recipeId, recipe) {
   return request(`/recipes/${recipeId}`, { method: 'PATCH', body: recipe })
 }
 
-export async function deleteRecipe(householdId, recipeId) {
-  const params = new URLSearchParams({ household_id: householdId })
-  return request(`/recipes/${recipeId}?${params}`, { method: 'DELETE' })
+export async function deleteRecipe(recipeId) {
+  return request(`/recipes/${recipeId}`, { method: 'DELETE' })
 }
 
 // The week's shopping list, derived from every uncooked meal planned or scheduled for it.
 // currentWeek lets the server set stock aside for meals that come before weekStart.
-export async function getWeekGroceryList({ householdId, weekStart, currentWeek }) {
+export async function getWeekGroceryList({ weekStart, currentWeek }) {
   const params = new URLSearchParams({
-    household_id: householdId,
     week_start: weekStart,
     current_week: currentWeek,
   })

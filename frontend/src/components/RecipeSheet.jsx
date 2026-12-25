@@ -59,7 +59,7 @@ function Details({ recipe }) {
 }
 
 // Deleting asks once more, in place.
-function OwnerActions({ householdId, recipe, onEdit, onDeleted }) {
+function OwnerActions({ recipe, onEdit, onDeleted }) {
   const [asking, setAsking] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState(null)
@@ -68,7 +68,7 @@ function OwnerActions({ householdId, recipe, onEdit, onDeleted }) {
     setError(null)
     setDeleting(true)
     try {
-      await deleteRecipe(householdId, recipe.id)
+      await deleteRecipe(recipe.id)
       onDeleted()
     } catch (err) {
       setError(err.message)
@@ -101,7 +101,7 @@ function OwnerActions({ householdId, recipe, onEdit, onDeleted }) {
 }
 
 // `card` is what the list already knows, so the title shows while the rest loads.
-export default function RecipeSheet({ householdId, card, planned, label, busy, disabled, onPlan, onUndo, onEdit, onDeleted, onClose }) {
+export default function RecipeSheet({ card, planned, label, busy, disabled, onPlan, onUndo, onEdit, onDeleted, onClose }) {
   const [recipe, setRecipe] = useState(null)
   const [error, setError] = useState(null)
   const [attempt, setAttempt] = useState(0)
@@ -109,11 +109,11 @@ export default function RecipeSheet({ householdId, card, planned, label, busy, d
   useEffect(() => {
     let cancelled = false
     setError(null)
-    getRecipe(householdId, card.id)
+    getRecipe(card.id)
       .then((loaded) => { if (!cancelled) setRecipe(loaded) })
       .catch((err) => { if (!cancelled) setError(err.message) })
     return () => { cancelled = true }
-  }, [householdId, card.id, attempt])
+  }, [card.id, attempt])
 
   useEffect(() => {
     function onKey(e) {
@@ -156,7 +156,7 @@ export default function RecipeSheet({ householdId, card, planned, label, busy, d
             </button>
           )}
         </div>
-        {recipe && <OwnerActions householdId={householdId} recipe={recipe} onEdit={onEdit} onDeleted={onDeleted} />}
+        {recipe && <OwnerActions recipe={recipe} onEdit={onEdit} onDeleted={onDeleted} />}
       </div>
     </div>
   )

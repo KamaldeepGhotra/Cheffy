@@ -4,7 +4,6 @@ import WeekNav from '../components/WeekNav.jsx'
 import { startOfWeek, toISODate } from '../week.js'
 import './grocery.css'
 
-const HOUSEHOLD_ID = 'roommates'
 
 function formatQuantity(quantity) {
   return Number.isInteger(quantity) ? quantity : Number(quantity.toFixed(2))
@@ -67,7 +66,6 @@ export default function GroceryListPage({ weekStart, onWeekChange }) {
     setLoadError(null)
     try {
       const loaded = await getWeekGroceryList({
-        householdId: HOUSEHOLD_ID,
         weekStart: weekKey,
         currentWeek: toISODate(startOfWeek(new Date())),
       })
@@ -94,7 +92,6 @@ export default function GroceryListPage({ weekStart, onWeekChange }) {
     }))
     try {
       await addInventoryItem({
-        householdId: HOUSEHOLD_ID,
         ingredientName: line.ingredient_name,
         // "Parsley to serve" has no amount, so one of it goes into the kitchen.
         quantity: line.needed ?? 1,

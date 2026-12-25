@@ -8,7 +8,6 @@ import { cardMeta, missingText } from '../recipeText.js'
 import { planLabel, toISODate } from '../week.js'
 import './recipes.css'
 
-const HOUSEHOLD_ID = 'roommates'
 const SEARCH_DELAY = 250
 const NO_FILTERS = { quick: false, protein: false, light: false, kind: '' }
 const KINDS = { '': 'All dishes', meal: 'Meals', side: 'Sides and sauces', bread: 'Breads', dessert: 'Desserts', drink: 'Drinks' }
@@ -137,7 +136,7 @@ export default function RecipesPage({ weekStart, onWeekChange }) {
   async function loadHome() {
     setHomeError(null)
     try {
-      setHome(await getRecipeHome(HOUSEHOLD_ID))
+      setHome(await getRecipeHome())
     } catch (err) {
       setHomeError(err.message)
     }
@@ -150,7 +149,7 @@ export default function RecipesPage({ weekStart, onWeekChange }) {
   async function loadPlan() {
     setPlanError(null)
     try {
-      const loaded = await getMealPlan(HOUSEHOLD_ID, weekKey)
+      const loaded = await getMealPlan(weekKey)
       if (shownWeek.current === weekKey) setEntries(loaded)
     } catch (err) {
       if (shownWeek.current === weekKey) setPlanError(err.message)
@@ -173,7 +172,6 @@ export default function RecipesPage({ weekStart, onWeekChange }) {
     setLoadingMore(page > 1)
     try {
       const answer = await searchRecipes({
-        householdId: HOUSEHOLD_ID,
         q: text,
         maxMinutes: filters.quick ? 30 : undefined,
         nutrition: [filters.protein && 'high_protein', filters.light && 'lower_calorie'].filter(Boolean),
@@ -213,7 +211,6 @@ export default function RecipesPage({ weekStart, onWeekChange }) {
     setPlanningId(recipe.id)
     try {
       const entry = await addMealPlanEntry({
-        householdId: HOUSEHOLD_ID,
         weekStart: weekKey,
         recipeId: recipe.id,
         servings: recipe.servings,
@@ -335,7 +332,6 @@ export default function RecipesPage({ weekStart, onWeekChange }) {
       {open && (
         <RecipeSheet
           key={open.id}
-          householdId={HOUSEHOLD_ID}
           card={open}
           planned={plannedEntry(entries ?? [], open.id) !== null}
           label={planLabel(weekStart)}
@@ -352,7 +348,7 @@ export default function RecipesPage({ weekStart, onWeekChange }) {
         />
       )}
       {form && (
-        <RecipeForm householdId={HOUSEHOLD_ID} recipe={form.recipe} onSaved={saved} onClose={() => setForm(null)} />
+        <RecipeForm recipe={form.recipe} onSaved={saved} onClose={() => setForm(null)} />
       )}
     </div>
   )

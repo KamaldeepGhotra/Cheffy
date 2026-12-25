@@ -199,6 +199,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, .btn:focus-vi
 .btn:active { transform: scale(0.98); }
 .btn:disabled { opacity: 0.55; cursor: default; box-shadow: none; transform: none; }
 .btn-primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.btn-danger { background: var(--danger); color: #ffffff; border-color: var(--danger); }
 .btn-secondary { background: var(--surface-muted); border-color: transparent; }
 .btn-ghost { background: transparent; border-color: transparent; color: var(--text-muted); padding: 0 var(--space-3); }
 .btn-ghost:hover { color: var(--text); background: var(--surface-muted); box-shadow: none; }
@@ -321,7 +322,28 @@ button.chip:active { transform: scale(0.97); }
   color: var(--text-muted);
 }
 
-/* Who-are-you gate and the identity chip in the header */
+/* Signing in, and the button in the header for you and your kitchen */
 .gate { display: grid; gap: var(--space-3); }
 .gate .btn { min-height: 56px; font-size: var(--text-lg); }
-.app-header .me { flex: 0 0 auto; min-height: 36px; }
+.app-header .me { flex: 0 0 auto; justify-content: center; width: var(--tap); padding: 0; font-weight: 600; }
+.sign-in { max-width: 360px; margin: 0 auto; padding: 18vh var(--space-4) var(--space-6); text-align: center; }
+.sign-in h1 { margin-bottom: var(--space-3); font-size: 40px; }
+.sign-in .gate { margin-top: var(--space-5); }
+.demo-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.demo-banner .btn { min-height: 36px; }
+
+.menu { display: grid; gap: var(--space-2); align-content: start; }
+.menu p { margin: 0; }
+.menu hr { width: 100%; margin: var(--space-2) 0; border: 0; border-top: 1px solid var(--border); }
+.menu-name { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); overflow-wrap: anywhere; }
+.menu-panel { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius); background: var(--surface-muted); }
+.copy-row { display: flex; gap: var(--space-2); }
+.copy-row input { flex: 1; min-width: 0; }

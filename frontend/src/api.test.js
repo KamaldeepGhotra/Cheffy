@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   addInventoryItem,
   cookMealPlanEntry,
@@ -10,12 +10,22 @@ import {
   listInventory,
   previewRecipe,
   saveRecipe,
+  searchIngredients,
   searchRecipes,
+  joinKitchen,
   uncookMealPlanEntry,
   updateInventoryItem,
   updateMealPlanEntry,
   updateRecipe,
 } from './api.js'
+import { getToken, refresh, signOut } from './session.js'
+
+vi.mock('./session.js', () => ({ getToken: vi.fn(), refresh: vi.fn(), signOut: vi.fn() }))
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  getToken.mockResolvedValue('token-1')
+})
 
 function respond(status, body, statusText = '') {
   return {
@@ -39,32 +49,32 @@ describe('request helper', () => {
     const fetchMock = vi.fn().mockResolvedValue(respond(200, []))
     vi.stubGlobal('fetch', fetchMock)
 
-    await listInventoryHosted('roommates')
+    await listInventoryHosted()
 
-    expect(fetchMock.mock.calls[0][0]).toBe('https://cheffy-api.example.com/inventory?household_id=roommates')
+    expect(fetchMock.mock.calls[0][0]).toBe('https://cheffy-api.example.com/inventory')
   })
 
   it('sends JSON bodies with the right header and parses the response', async () => {
     const fetchMock = vi.fn().mockResolvedValue(respond(201, { id: 1 }))
     vi.stubGlobal('fetch', fetchMock)
 
-    const result = await addInventoryItem({ householdId: 'roommates', ingredientName: 'eggs', quantity: 12, unit: 'each' })
+    const result = await addInventoryItem({ ingredientName: 'eggs', quantity: 12, unit: 'each' })
 
     expect(result).toEqual({ id: 1 })
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('http://localhost:8000/inventory')
     expect(init.method).toBe('POST')
     expect(init.headers['Content-Type']).toBe('application/json')
-    expect(JSON.parse(init.body)).toEqual({ household_id: 'roommates', ingredient_name: 'eggs', quantity: 12, unit: 'each' })
+    expect(JSON.parse(init.body)).toEqual({ ingredient_name: 'eggs', quantity: 12, unit: 'each' })
   })
 
   it('encodes query parameters', async () => {
     const fetchMock = vi.fn().mockResolvedValue(respond(200, []))
     vi.stubGlobal('fetch', fetchMock)
 
-    await listInventory('room mates&co')
+    await searchIngredients('mac & cheese')
 
-    expect(fetchMock.mock.calls[0][0]).toMatch(/\/inventory\?household_id=room\+mates%26co$/)
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/ingredients\/search\?q=mac\+%26\+cheese$/)
     expect(fetchMock.mock.calls[0][1].body).toBeUndefined()
   })
 
@@ -77,26 +87,26 @@ describe('request helper', () => {
   it("throws the server's detail message on a non-2xx response", async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respond(502, { detail: 'Recipe service unavailable, try again' }, 'Bad Gateway')))
 
-    await expect(searchRecipes({ householdId: 'roommates', q: 'pad thai' })).rejects.toThrow('Recipe service unavailable, try again')
+    await expect(searchRecipes({ q: 'pad thai' })).rejects.toThrow('Recipe service unavailable, try again')
   })
 
   it('falls back to the status text when the error body is not JSON', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respond(500, undefined, 'Internal Server Error')))
 
-    await expect(listInventory('roommates')).rejects.toThrow('Internal Server Error')
+    await expect(listInventory()).rejects.toThrow('Internal Server Error')
   })
 
   it('falls back to the status code when the status text is empty, as over HTTP/2', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respond(503, undefined, '')))
 
-    await expect(listInventory('roommates')).rejects.toThrow('Request failed with status 503')
+    await expect(listInventory()).rejects.toThrow('Request failed with status 503')
   })
 
   it('falls back to the status text when detail is not a string', async () => {
     const validationError = { detail: [{ loc: ['body', 'servings'], msg: 'field required' }] }
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respond(422, validationError, 'Unprocessable Entity')))
 
-    await expect(searchRecipes({ householdId: 'roommates', q: '' })).rejects.toThrow('Unprocessable Entity')
+    await expect(searchRecipes({ q: '' })).rejects.toThrow('Unprocessable Entity')
   })
 
   it('sends only the given meal plan fields on PATCH, keeping an explicit null', async () => {
@@ -121,9 +131,9 @@ describe('weekly loop endpoints', () => {
 
   it('sends the current week with the grocery list', async () => {
     const fetchMock = stub()
-    await getWeekGroceryList({ householdId: 'h', weekStart: '2027-01-04', currentWeek: '2026-12-28' })
+    await getWeekGroceryList({ weekStart: '2027-01-04', currentWeek: '2026-12-28' })
     expect(fetchMock.mock.calls[0][0]).toMatch(
-      /\/grocery-list\?household_id=h&week_start=2027-01-04&current_week=2026-12-28$/,
+      /\/grocery-list\?week_start=2027-01-04&current_week=2026-12-28$/,
     )
   })
 
@@ -156,23 +166,23 @@ describe('recipe library endpoints', () => {
 
   it('sends only the filters that are on', async () => {
     const calls = stub()
-    await searchRecipes({ householdId: 'h', q: 'rice & peas' })
-    await searchRecipes({ householdId: 'h', q: '', maxMinutes: 30, nutrition: ['high_protein', 'lower_calorie'], kind: 'meal', page: 2 })
+    await searchRecipes({ q: 'rice & peas' })
+    await searchRecipes({ q: '', maxMinutes: 30, nutrition: ['high_protein', 'lower_calorie'], kind: 'meal', page: 2 })
     expect(calls().map(([path]) => path)).toEqual([
-      '/recipes?household_id=h&q=rice+%26+peas&page=1',
-      '/recipes?household_id=h&q=&page=2&max_minutes=30&kind=meal&nutrition=high_protein&nutrition=lower_calorie',
+      '/recipes?q=rice+%26+peas&page=1',
+      '/recipes?q=&page=2&max_minutes=30&kind=meal&nutrition=high_protein&nutrition=lower_calorie',
     ])
   })
 
-  it('reads and deletes for one household', async () => {
+  it('reads and deletes', async () => {
     const calls = stub()
-    await getRecipeHome('h')
-    await getRecipe('h', 7)
-    await deleteRecipe('h', 7)
+    await getRecipeHome()
+    await getRecipe(7)
+    await deleteRecipe(7)
     expect(calls()).toEqual([
-      ['/recipes/home?household_id=h', undefined],
-      ['/recipes/7?household_id=h', undefined],
-      ['/recipes/7?household_id=h', 'DELETE'],
+      ['/recipes/home', undefined],
+      ['/recipes/7', undefined],
+      ['/recipes/7', 'DELETE'],
     ])
   })
 
@@ -186,5 +196,76 @@ describe('recipe library endpoints', () => {
       ['/recipes', 'POST'],
       ['/recipes/7', 'PATCH'],
     ])
+  })
+})
+
+describe('signing in', () => {
+  function answer(...statuses) {
+    const fetchMock = vi.fn()
+    statuses.forEach((status) => fetchMock.mockResolvedValueOnce(respond(status, status === 200 ? [] : { detail: 'no' })))
+    vi.stubGlobal('fetch', fetchMock)
+    return () => fetchMock.mock.calls.map(([, init]) => init.headers.Authorization)
+  }
+
+  it('sends the token with every call, also next to a body', async () => {
+    const tokens = answer(200, 200)
+    await listInventory()
+    await saveRecipe({ name: 'A' })
+    expect(tokens()).toEqual(['Bearer token-1', 'Bearer token-1'])
+  })
+
+  it('gets a new token once after a 401 and tries again', async () => {
+    const tokens = answer(401, 200)
+    refresh.mockResolvedValue('token-2')
+    await expect(listInventory()).resolves.toEqual([])
+    expect(tokens()).toEqual(['Bearer token-1', 'Bearer token-2'])
+    expect(signOut).not.toHaveBeenCalled()
+  })
+
+  it('signs out after a second 401', async () => {
+    const tokens = answer(401, 401)
+    refresh.mockResolvedValue('token-2')
+    await expect(listInventory()).rejects.toThrow('no')
+    expect(tokens()).toHaveLength(2)
+    expect(signOut).toHaveBeenCalledOnce()
+  })
+
+  it('signs out when there is no new token to get', async () => {
+    const tokens = answer(401)
+    refresh.mockResolvedValue(null)
+    await expect(listInventory()).rejects.toThrow('no')
+    expect(tokens()).toHaveLength(1)
+    expect(signOut).toHaveBeenCalledOnce()
+  })
+
+  it('stays signed in when the servers are what is broken', async () => {
+    answer(503)
+    await expect(listInventory()).rejects.toThrow('no')
+
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    await expect(listInventory()).rejects.toThrow("Can't reach Cheffy")
+
+    answer(401)
+    refresh.mockRejectedValue(new Error("Can't check your sign-in"))
+    await expect(listInventory()).rejects.toThrow("Can't check your sign-in")
+
+    getToken.mockRejectedValue(new Error("Can't check your sign-in"))
+    await expect(listInventory()).rejects.toThrow("Can't check your sign-in")
+    expect(signOut).not.toHaveBeenCalled()
+  })
+
+  it('leaves out the choice about bringing things unless one was made', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(respond(200, {}))
+    vi.stubGlobal('fetch', fetchMock)
+    await joinKitchen('ABC234')
+    await joinKitchen('ABC234', false)
+    expect(fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body))).toEqual([
+      { code: 'ABC234' }, { code: 'ABC234', bring_items: false },
+    ])
+  })
+
+  it('says which kind of failure it was', async () => {
+    answer(409)
+    await expect(joinKitchen('ABC234')).rejects.toMatchObject({ status: 409 })
   })
 })

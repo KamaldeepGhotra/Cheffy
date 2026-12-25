@@ -1,26 +1,11 @@
 import { useEffect, useState } from 'react'
 import { addInventoryItem, deleteInventoryItem, listInventory, searchIngredients, updateInventoryItem } from '../api.js'
 import { parseInventoryInput, parseInventoryItems } from '../parseInventoryInput.js'
+import { loadRecents, saveRecents } from '../recents.js'
 import { UNITS } from '../units.js'
 import './inventory.css'
 
-const HOUSEHOLD_ID = 'roommates'
-const RECENTS_KEY = 'cheffy.recentAdds'
 const MAX_RECENTS = 8
-
-function loadRecents() {
-  try {
-    return JSON.parse(localStorage.getItem(RECENTS_KEY)) ?? []
-  } catch {
-    return []
-  }
-}
-
-function saveRecents(recents) {
-  try {
-    localStorage.setItem(RECENTS_KEY, JSON.stringify(recents))
-  } catch {}
-}
 
 function formatQuantity(quantity) {
   return Number.isInteger(quantity) ? quantity : quantity.toFixed(2).replace(/\.?0+$/, '')
@@ -59,12 +44,12 @@ function AmountEditor({ item, busy, onSave, onCancel }) {
   )
 }
 
-export default function InventoryPage() {
+export default function InventoryPage({ me }) {
   const [items, setItems] = useState(null)
   const [loadError, setLoadError] = useState(null)
   const [text, setText] = useState('')
   const [suggestions, setSuggestions] = useState([])
-  const [recents, setRecents] = useState(loadRecents)
+  const [recents, setRecents] = useState(() => loadRecents(me.kitchen.id))
   const [adding, setAdding] = useState(false)
   const [actionError, setActionError] = useState(null)
   const [editingId, setEditingId] = useState(null)
@@ -80,7 +65,7 @@ export default function InventoryPage() {
   async function refresh() {
     setLoadError(null)
     try {
-      setItems(await listInventory(HOUSEHOLD_ID))
+      setItems(await listInventory())
     } catch (err) {
       setLoadError(err.message)
     }
@@ -96,7 +81,7 @@ export default function InventoryPage() {
       return
     }
     let cancelled = false
-    searchIngredients(HOUSEHOLD_ID, currentName)
+    searchIngredients(currentName)
       .then((matches) => {
         if (cancelled) return
         setSuggestions(matches.filter((m) => m.score >= 60 && m.name !== currentName))
@@ -108,10 +93,10 @@ export default function InventoryPage() {
   }, [currentName])
 
   async function add({ quantity, unit, name }) {
-    await addInventoryItem({ householdId: HOUSEHOLD_ID, ingredientName: name, quantity, unit })
+    await addInventoryItem({ ingredientName: name, quantity, unit })
     setRecents((prev) => {
       const next = [{ name, quantity, unit }, ...prev.filter((r) => r.name !== name)].slice(0, MAX_RECENTS)
-      saveRecents(next)
+      saveRecents(me.kitchen.id, next)
       return next
     })
   }

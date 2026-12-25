@@ -11,15 +11,8 @@ import {
 } from '../api.js'
 import WeekNav from '../components/WeekNav.jsx'
 import { DAY_NAMES, dayOfWeek, formatDay, toISODate } from '../week.js'
-import { MEMBERS, getMe } from '../me.js'
 import { plannedEntry } from '../planState.js'
 import './plan.css'
-
-const HOUSEHOLD_ID = 'roommates'
-
-function nextMember(current) {
-  return MEMBERS[(MEMBERS.indexOf(current) + 1) % MEMBERS.length]
-}
 
 function servingsLabel(count) {
   return `${count} ${count === 1 ? 'serving' : 'servings'}`
@@ -48,7 +41,7 @@ function CookButton({ entry, busy, onCook, onUndo }) {
   )
 }
 
-export default function MealPlanPage({ weekStart, onWeekChange }) {
+export default function MealPlanPage({ me, weekStart, onWeekChange }) {
   const [entries, setEntries] = useState(null)
   const [loadError, setLoadError] = useState(null)
   const [actionError, setActionError] = useState(null)
@@ -61,6 +54,18 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
   const [busyId, setBusyId] = useState(null)
   const [toCheck, setToCheck] = useState([])
 
+  const members = me.kitchen.members
+  const shared = members.length > 1
+
+  // Null when nobody has it. Someone who joined after this page loaded is only known by the meal.
+  function assignee(entry) {
+    return members.find((member) => member.id === entry.assigned_to_id)?.display_name ?? entry.assigned_to_name
+  }
+
+  function nextMember(entry) {
+    return members[(members.findIndex((member) => member.id === entry.assigned_to_id) + 1) % members.length].id
+  }
+
   const weekKey = toISODate(weekStart)
   // The week on screen now. A slow answer for a week already left must not land on this one.
   const shownWeek = useRef(weekKey)
@@ -71,7 +76,7 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
   async function refresh() {
     setLoadError(null)
     try {
-      const loaded = await getMealPlan(HOUSEHOLD_ID, weekKey)
+      const loaded = await getMealPlan(weekKey)
       if (shownWeek.current === weekKey) setEntries(loaded)
     } catch (err) {
       if (shownWeek.current === weekKey) setLoadError(err.message)
@@ -79,7 +84,7 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
   }
 
   useEffect(() => {
-    getRecipeHome(HOUSEHOLD_ID).then((home) => setMine(home.mine)).catch(() => setMine([]))
+    getRecipeHome().then((home) => setMine(home.mine)).catch(() => setMine([]))
   }, [])
 
   const query = adding?.query.trim() ?? ''
@@ -88,7 +93,7 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
     if (!query) return undefined
     let cancelled = false
     const timer = setTimeout(() => {
-      searchRecipes({ householdId: HOUSEHOLD_ID, q: query })
+      searchRecipes({ q: query })
         .then(({ results }) => {
           if (cancelled) return
           setFound(results)
@@ -137,7 +142,7 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
     if (!selected) return
     const entry = selected
     setSelectedId(null)
-    patch(entry, { day, assigned_to: entry.assigned_to ?? getMe() ?? MEMBERS[0] })
+    patch(entry, { day, assigned_to_id: entry.assigned_to_id ?? me.id })
   }
 
   async function remove(entry) {
@@ -203,7 +208,7 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
       day,
       query: '',
       recipeId: suggested[0]?.id ?? '',
-      assignedTo: getMe() ?? MEMBERS[0],
+      assignedToId: me.id,
       servings: defaultServings(suggested[0]),
     })
   }
@@ -230,9 +235,9 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
 
     const existing = plannedMatch(adding.recipeId)
     if (existing) {
-      const { day, assignedTo, servings } = adding
+      const { day, assignedToId, servings } = adding
       setAdding(null)
-      patch(existing, { day, assigned_to: assignedTo, servings: Number(servings) })
+      patch(existing, { day, assigned_to_id: assignedToId, servings: Number(servings) })
       return
     }
 
@@ -240,12 +245,11 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
     setSavingAdd(true)
     try {
       const created = await addMealPlanEntry({
-        householdId: HOUSEHOLD_ID,
         weekStart: weekKey,
         day: adding.day,
         recipeId: Number(adding.recipeId),
         servings: Number(adding.servings),
-        assignedTo: adding.assignedTo,
+        assignedToId: adding.assignedToId,
       })
       if (shownWeek.current !== weekKey) return
       setEntries((prev) => [...(prev ?? []), created])
@@ -307,7 +311,7 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
                 >
                   <span className="tray-name">{entry.recipe_name}</span>
                   <span className="muted">
-                    {servingsLabel(entry.servings)}{entry.assigned_to ? ` · ${entry.assigned_to}` : ''}
+                    {servingsLabel(entry.servings)}{shared && assignee(entry) ? ` · ${assignee(entry)}` : ''}
                   </span>
                 </button>
                 <span className="entry-controls">
@@ -340,15 +344,17 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
                   <li key={entry.id} className="row entry">
                     <span className="entry-name">{entry.recipe_name}</span>
                     <span className="entry-controls">
-                      <button
-                        type="button"
-                        className="chip"
-                        onClick={() => patch(entry, { assigned_to: nextMember(entry.assigned_to) })}
-                        disabled={busyId === entry.id}
-                        aria-label={`Assigned to ${entry.assigned_to ?? 'nobody'}, tap to change`}
-                      >
-                        {entry.assigned_to ?? 'Anyone'}
-                      </button>
+                      {shared && (
+                        <button
+                          type="button"
+                          className="chip"
+                          onClick={() => patch(entry, { assigned_to_id: nextMember(entry) })}
+                          disabled={busyId === entry.id}
+                          aria-label={`Assigned to ${assignee(entry) ?? 'nobody'}, tap to change`}
+                        >
+                          {assignee(entry) ?? 'Anyone'}
+                        </button>
+                      )}
                       <Stepper entry={entry} busy={busyId === entry.id} onChange={(servings) => patch(entry, { servings })} />
                       <CookButton entry={entry} busy={busyId === entry.id} onCook={() => cook(entry)} onUndo={() => undoCook(entry)} />
                       <button type="button" className="btn btn-ghost" onClick={() => remove(entry)} disabled={busyId === entry.id} aria-label={`Remove ${entry.recipe_name}`}>×</button>
@@ -378,9 +384,11 @@ export default function MealPlanPage({ weekStart, onWeekChange }) {
                   )}
                   {choices.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                 </select>
-                <select value={adding.assignedTo} onChange={(e) => setAdding({ ...adding, assignedTo: e.target.value })}>
-                  {MEMBERS.map((m) => <option key={m} value={m}>{m}</option>)}
-                </select>
+                {shared && (
+                  <select value={adding.assignedToId} onChange={(e) => setAdding({ ...adding, assignedToId: e.target.value })} aria-label="Who it's for">
+                    {members.map((member) => <option key={member.id} value={member.id}>{member.display_name}</option>)}
+                  </select>
+                )}
                 <input type="number" min="1" value={adding.servings} onChange={(e) => setAdding({ ...adding, servings: e.target.value })} aria-label="Servings" />
                 <button className="btn btn-primary" type="submit" disabled={savingAdd || choices.length === 0}>
                   {savingAdd ? 'Adding…' : plannedMatch(adding.recipeId) ? 'Move it here' : 'Add'}

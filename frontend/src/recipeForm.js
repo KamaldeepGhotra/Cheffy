@@ -30,9 +30,8 @@ export function fromRecipe(recipe) {
 }
 
 // `draft` is what a page said, if the recipe came from one.
-export function toPayload(householdId, fields, draft = null) {
+export function toPayload(fields, draft = null) {
   const payload = {
-    household_id: householdId,
     name: fields.name.trim(),
     kind: fields.kind,
     servings: Number(fields.servings),

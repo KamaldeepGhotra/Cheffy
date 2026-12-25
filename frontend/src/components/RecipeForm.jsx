@@ -88,7 +88,7 @@ function LinkStep({ onRead, onType, onFail }) {
 }
 
 // Adds a recipe, or edits `recipe` when one is given.
-export default function RecipeForm({ householdId, recipe = null, onSaved, onClose }) {
+export default function RecipeForm({ recipe = null, onSaved, onClose }) {
   const [draft, setDraft] = useState(null)
   // null while asking for a link.
   const [fields, setFields] = useState(recipe && fromRecipe(recipe))
@@ -108,7 +108,7 @@ export default function RecipeForm({ householdId, recipe = null, onSaved, onClos
     if (toFix) return
     setSaving(true)
     try {
-      const payload = toPayload(householdId, fields, draft)
+      const payload = toPayload(fields, draft)
       onSaved(await (recipe ? updateRecipe(recipe.id, payload) : saveRecipe(payload)))
     } catch (err) {
       setError(err.message)

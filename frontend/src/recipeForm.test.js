@@ -20,8 +20,7 @@ describe('fields and payload', () => {
     expect(fields).toEqual({
       name: 'Soup', kind: 'meal', servings: '4', minutes: '', ingredients: '2 onions\nsalt to taste', steps: 'Chop.\nBoil.',
     })
-    expect(toPayload('h', fields, DRAFT)).toEqual({
-      household_id: 'h',
+    expect(toPayload(fields, DRAFT)).toEqual({
       name: 'Soup',
       kind: 'meal',
       servings: 4,
@@ -38,11 +37,11 @@ describe('fields and payload', () => {
 
   it('drops the stated nutrition once the recipe it described has changed', () => {
     const fields = fromDraft(DRAFT)
-    expect(toPayload('h', { ...fields, servings: '8' }, DRAFT)).not.toHaveProperty('calories')
-    expect(toPayload('h', { ...fields, ingredients: '2 onions' }, DRAFT)).not.toHaveProperty('calories')
+    expect(toPayload({ ...fields, servings: '8' }, DRAFT)).not.toHaveProperty('calories')
+    expect(toPayload({ ...fields, ingredients: '2 onions' }, DRAFT)).not.toHaveProperty('calories')
     // Filling in a missing number changes nothing the page said.
     const unstated = { ...DRAFT, servings: null }
-    expect(toPayload('h', { ...fromDraft(unstated), servings: '3' }, unstated).calories).toBe(300)
+    expect(toPayload({ ...fromDraft(unstated), servings: '3' }, unstated).calories).toBe(300)
   })
 
   it('fills the form from a saved recipe', () => {
