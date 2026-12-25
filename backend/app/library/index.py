@@ -24,7 +24,7 @@ SECTION_SIZE = 24
 class Entry:
     id: int
     name: str
-    household_id: str | None
+    household_id: int | None
     copied_from_id: int | None
     kind: str
     minutes: int | None
@@ -63,7 +63,7 @@ class Kitchen:
         )
 
 
-def read_kitchen(db: Session, household_id: str) -> Kitchen:
+def read_kitchen(db: Session, household_id: int) -> Kitchen:
     rows = (
         db.query(Ingredient.name)
         .join(InventoryItem, InventoryItem.ingredient_id == Ingredient.id)
@@ -125,13 +125,11 @@ def reset() -> None:
     _library = None
 
 
-def read_recipes(db: Session, household_id: str | None) -> list[Entry]:
+def read_recipes(db: Session, household_id: int) -> list[Entry]:
     """Every recipe this kitchen can see. Its own version of a library recipe replaces the original."""
     global _library
     if _library is None:
         _library = _read(db, Recipe.household_id.is_(None), Recipe.hidden.is_(False))
-    if household_id is None:
-        return _library
     own = _read(db, Recipe.household_id == household_id, Recipe.hidden.is_(False))
     replaced = {entry.copied_from_id for entry in own}
     return own + [entry for entry in _library if entry.id not in replaced]
@@ -145,7 +143,7 @@ class Home:
     mine: list[Match]
 
 
-def home(db: Session, household_id: str) -> Home:
+def home(db: Session, household_id: int) -> Home:
     kitchen = read_kitchen(db, household_id)
     matches = [kitchen.match(entry) for entry in read_recipes(db, household_id)]
     mine = sorted((m for m in matches if m.entry.household_id), key=lambda m: m.entry.name.lower())
@@ -172,13 +170,13 @@ def _contains(words: tuple[str, ...], wanted: list[str]) -> bool:
 
 def search(
     db: Session,
-    household_id: str | None,
+    household_id: int,
     q: str = "",
     max_minutes: int | None = None,
     nutrition: tuple[str, ...] = (),
     kind: str | None = None,
 ) -> list[Match]:
-    kitchen = read_kitchen(db, household_id or "")
+    kitchen = read_kitchen(db, household_id)
     wanted = [[word for word in _words(text) if word not in _CONNECTORS] for text in dict.fromkeys((q, canonical(q)))]
     wanted = [words for words in wanted if words]
 

@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
+from app.auth import current_household
 from app.db import get_db
 from app.matching import resolve_or_create_ingredient
-from app.models import InventoryItem
+from app.models import Household, InventoryItem
 from app.schemas import InventoryItemCreate, InventoryItemOut, InventoryItemUpdate
 from app.units import normalize_unit
 
@@ -14,15 +15,26 @@ def _to_out(item: InventoryItem) -> InventoryItemOut:
         id=item.id,
         ingredient_id=item.ingredient_id,
         ingredient_name=item.ingredient.name,
-        household_id=item.household_id,
         quantity=item.quantity,
         unit=item.unit,
         added_date=item.added_date,
     )
 
 
+def _get_item_or_404(db: Session, item_id: int, household_id: int) -> InventoryItem:
+    item = db.query(InventoryItem).filter_by(id=item_id, household_id=household_id).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Inventory item not found")
+    return item
+
+
 @router.post("", response_model=InventoryItemOut, status_code=201)
-def add_inventory_item(payload: InventoryItemCreate, response: Response, db: Session = Depends(get_db)):
+def add_inventory_item(
+    payload: InventoryItemCreate,
+    response: Response,
+    household: Household = Depends(current_household),
+    db: Session = Depends(get_db),
+):
     try:
         ingredient = resolve_or_create_ingredient(db, payload.ingredient_name)
     except ValueError:
@@ -30,7 +42,7 @@ def add_inventory_item(payload: InventoryItemCreate, response: Response, db: Ses
     unit = normalize_unit(payload.unit)
     item = (
         db.query(InventoryItem)
-        .filter_by(household_id=payload.household_id, ingredient_id=ingredient.id, unit=unit)
+        .filter_by(household_id=household.id, ingredient_id=ingredient.id, unit=unit)
         .first()
     )
     if item:
@@ -39,7 +51,7 @@ def add_inventory_item(payload: InventoryItemCreate, response: Response, db: Ses
     else:
         item = InventoryItem(
             ingredient_id=ingredient.id,
-            household_id=payload.household_id,
+            household_id=household.id,
             quantity=payload.quantity,
             unit=unit,
         )
@@ -50,16 +62,19 @@ def add_inventory_item(payload: InventoryItemCreate, response: Response, db: Ses
 
 
 @router.get("", response_model=list[InventoryItemOut])
-def list_inventory(household_id: str, db: Session = Depends(get_db)):
-    items = db.query(InventoryItem).filter_by(household_id=household_id).all()
+def list_inventory(household: Household = Depends(current_household), db: Session = Depends(get_db)):
+    items = db.query(InventoryItem).filter_by(household_id=household.id).all()
     return [_to_out(item) for item in items]
 
 
 @router.patch("/{item_id}", response_model=InventoryItemOut)
-def update_inventory_item(item_id: int, payload: InventoryItemUpdate, db: Session = Depends(get_db)):
-    item = db.query(InventoryItem).filter_by(id=item_id).first()
-    if not item:
-        raise HTTPException(status_code=404, detail="Inventory item not found")
+def update_inventory_item(
+    item_id: int,
+    payload: InventoryItemUpdate,
+    household: Household = Depends(current_household),
+    db: Session = Depends(get_db),
+):
+    item = _get_item_or_404(db, item_id, household.id)
     fields = payload.model_dump(exclude_unset=True)
     quantity = fields.get("quantity", item.quantity)
     unit = normalize_unit(fields.get("unit", item.unit))
@@ -83,9 +98,11 @@ def update_inventory_item(item_id: int, payload: InventoryItemUpdate, db: Sessio
 
 
 @router.delete("/{item_id}", status_code=204)
-def delete_inventory_item(item_id: int, db: Session = Depends(get_db)):
-    item = db.query(InventoryItem).filter_by(id=item_id).first()
-    if not item:
-        raise HTTPException(status_code=404, detail="Inventory item not found")
+def delete_inventory_item(
+    item_id: int,
+    household: Household = Depends(current_household),
+    db: Session = Depends(get_db),
+):
+    item = _get_item_or_404(db, item_id, household.id)
     db.delete(item)
     db.commit()

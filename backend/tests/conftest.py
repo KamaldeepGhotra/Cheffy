@@ -88,3 +88,24 @@ def make_kitchen(db, *user_ids, name="Kitchen"):
     db.add_all(Profile(id=user_id, display_name=user_id.title(), household_id=household.id) for user_id in user_ids)
     db.commit()
     return household
+
+
+# The two kitchens most tests need. A test database is empty, so their ids are always these.
+HOME, OTHER = 1, 2
+
+
+@pytest.fixture()
+def two_kitchens(db_session):
+    """Kam and Sam share one kitchen; Olive has another."""
+    assert make_kitchen(db_session, "kam", "sam", name="Home").id == HOME
+    assert make_kitchen(db_session, "olive", name="Other").id == OTHER
+
+
+@pytest.fixture()
+def client(client_for, two_kitchens):
+    return client_for("kam")
+
+
+@pytest.fixture()
+def other_client(client_for, two_kitchens):
+    return client_for("olive")

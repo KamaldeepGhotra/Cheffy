@@ -1,9 +1,10 @@
 from datetime import date, datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from app.auth import current_household
 from app.cooking import deduct_stock, restore_stock
 from app.db import get_db
-from app.models import MealPlanEntry
+from app.models import Household, MealPlanEntry, Profile
 from app.routers.recipes import get_recipe_or_404
 from app.schemas import CookResult, MealPlanEntryCreate, MealPlanEntryOut, MealPlanEntryUpdate
 
@@ -18,23 +19,33 @@ def _to_out(entry: MealPlanEntry) -> MealPlanEntryOut:
         recipe_id=entry.recipe_id,
         recipe_name=entry.recipe.name,
         servings=entry.servings,
-        assigned_to=entry.assigned_to,
+        assigned_to_id=entry.assigned_to_id,
+        assigned_to_name=entry.assigned_to.display_name if entry.assigned_to else None,
         cooked_at=entry.cooked_at,
     )
 
 
-def _get_entry_or_404(db: Session, entry_id: int) -> MealPlanEntry:
-    entry = db.query(MealPlanEntry).filter_by(id=entry_id).first()
+def _get_entry_or_404(db: Session, entry_id: int, household_id: int) -> MealPlanEntry:
+    entry = db.query(MealPlanEntry).filter_by(id=entry_id, household_id=household_id).first()
     if not entry:
         raise HTTPException(status_code=404, detail="Meal plan entry not found")
     return entry
 
 
+def _check_assignee(db: Session, profile_id: str | None, household_id: int) -> None:
+    if profile_id and not db.query(Profile).filter_by(id=profile_id, household_id=household_id).first():
+        raise HTTPException(status_code=422, detail="That person isn't in this kitchen")
+
+
 @router.get("", response_model=list[MealPlanEntryOut])
-def get_week(household_id: str, week_start: date, db: Session = Depends(get_db)):
+def get_week(
+    week_start: date,
+    household: Household = Depends(current_household),
+    db: Session = Depends(get_db),
+):
     entries = (
         db.query(MealPlanEntry)
-        .filter_by(household_id=household_id, week_start=week_start)
+        .filter_by(household_id=household.id, week_start=week_start)
         .order_by(MealPlanEntry.day.asc().nulls_first(), MealPlanEntry.id)
         .all()
     )
@@ -42,9 +53,14 @@ def get_week(household_id: str, week_start: date, db: Session = Depends(get_db))
 
 
 @router.post("", response_model=MealPlanEntryOut, status_code=201)
-def add_entry(payload: MealPlanEntryCreate, db: Session = Depends(get_db)):
-    get_recipe_or_404(db, payload.recipe_id, payload.household_id)
-    entry = MealPlanEntry(**payload.model_dump())
+def add_entry(
+    payload: MealPlanEntryCreate,
+    household: Household = Depends(current_household),
+    db: Session = Depends(get_db),
+):
+    get_recipe_or_404(db, payload.recipe_id, household.id)
+    _check_assignee(db, payload.assigned_to_id, household.id)
+    entry = MealPlanEntry(household_id=household.id, **payload.model_dump())
     db.add(entry)
     db.commit()
     db.refresh(entry)
@@ -52,9 +68,15 @@ def add_entry(payload: MealPlanEntryCreate, db: Session = Depends(get_db)):
 
 
 @router.patch("/{entry_id}", response_model=MealPlanEntryOut)
-def update_entry(entry_id: int, payload: MealPlanEntryUpdate, db: Session = Depends(get_db)):
-    entry = _get_entry_or_404(db, entry_id)
+def update_entry(
+    entry_id: int,
+    payload: MealPlanEntryUpdate,
+    household: Household = Depends(current_household),
+    db: Session = Depends(get_db),
+):
+    entry = _get_entry_or_404(db, entry_id, household.id)
     fields = payload.model_dump(exclude_unset=True)
+    _check_assignee(db, fields.get("assigned_to_id"), household.id)
     if "servings" in fields and entry.cooked_at is not None:
         raise HTTPException(status_code=409, detail="Undo cooking before changing the servings")
     for field, value in fields.items():
@@ -65,8 +87,12 @@ def update_entry(entry_id: int, payload: MealPlanEntryUpdate, db: Session = Depe
 
 
 @router.delete("/{entry_id}", status_code=204)
-def delete_entry(entry_id: int, db: Session = Depends(get_db)):
-    entry = _get_entry_or_404(db, entry_id)
+def delete_entry(
+    entry_id: int,
+    household: Household = Depends(current_household),
+    db: Session = Depends(get_db),
+):
+    entry = _get_entry_or_404(db, entry_id, household.id)
     db.delete(entry)
     db.commit()
 
@@ -84,8 +110,12 @@ def _claim(db: Session, entry_id: int, cooked: bool) -> bool:
 
 
 @router.post("/{entry_id}/cook", response_model=CookResult)
-def cook_entry(entry_id: int, db: Session = Depends(get_db)):
-    entry = _get_entry_or_404(db, entry_id)
+def cook_entry(
+    entry_id: int,
+    household: Household = Depends(current_household),
+    db: Session = Depends(get_db),
+):
+    entry = _get_entry_or_404(db, entry_id, household.id)
     if not _claim(db, entry_id, cooked=True):
         raise HTTPException(status_code=409, detail="This meal is already marked as cooked")
     entry.cooked_deductions, check = deduct_stock(db, entry)
@@ -95,8 +125,12 @@ def cook_entry(entry_id: int, db: Session = Depends(get_db)):
 
 
 @router.delete("/{entry_id}/cook", response_model=MealPlanEntryOut)
-def undo_cook(entry_id: int, db: Session = Depends(get_db)):
-    entry = _get_entry_or_404(db, entry_id)
+def undo_cook(
+    entry_id: int,
+    household: Household = Depends(current_household),
+    db: Session = Depends(get_db),
+):
+    entry = _get_entry_or_404(db, entry_id, household.id)
     if not _claim(db, entry_id, cooked=False):
         raise HTTPException(status_code=409, detail="This meal isn't marked as cooked")
     restore_stock(db, entry)

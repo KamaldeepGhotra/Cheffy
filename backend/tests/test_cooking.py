@@ -1,18 +1,9 @@
 from datetime import date, datetime
 
 import pytest
-from fastapi.testclient import TestClient
 
-from app.db import get_db
-from app.main import app
 from app.models import Ingredient, InventoryItem, MealPlanEntry, Recipe, RecipeIngredient
-
-
-@pytest.fixture()
-def client(db_session):
-    app.dependency_overrides[get_db] = lambda: db_session
-    yield TestClient(app)
-    app.dependency_overrides.clear()
+from tests.conftest import HOME, OTHER
 
 
 def seed(db_session, ingredients, on_hand, servings=4):
@@ -32,10 +23,10 @@ def seed(db_session, ingredients, on_hand, servings=4):
             recipe_id=recipe.id, ingredient_id=ids[name], quantity=quantity, unit=unit))
     for day, (name, quantity, unit) in enumerate(on_hand, start=1):
         db_session.add(InventoryItem(
-            ingredient_id=ids[name], household_id="roommates", quantity=quantity, unit=unit,
+            ingredient_id=ids[name], household_id=HOME, quantity=quantity, unit=unit,
             added_date=datetime(2026, 9, day, 12, 30)))
     entry = MealPlanEntry(
-        household_id="roommates", week_start=date(2026, 9, 7), recipe_id=recipe.id, servings=servings)
+        household_id=HOME, week_start=date(2026, 9, 7), recipe_id=recipe.id, servings=servings)
     db_session.add(entry)
     db_session.commit()
     return entry.id
@@ -88,7 +79,7 @@ def test_nothing_to_check_when_comparable_stock_covered_it(client, db_session):
 
 def test_only_this_households_stock_is_used(client, db_session):
     entry_id = seed(db_session, [("chicken", 800, "g")], [("chicken", 900, "g")])
-    db_session.query(InventoryItem).update({"household_id": "other"})
+    db_session.query(InventoryItem).update({"household_id": OTHER})
     db_session.commit()
     before = stock(db_session)
     client.post(f"/meal-plan/{entry_id}/cook")
@@ -194,8 +185,8 @@ def test_ranking_groceries_and_cooking_agree(client, db_session):
     entry_id = seed(db_session, needed, on_hand)
 
     recipe_id = db_session.get(MealPlanEntry, entry_id).recipe_id
-    missing = client.get(f"/recipes/{recipe_id}", params={"household_id": "roommates"}).json()["missing"]
-    listed = client.get("/grocery-list", params={"household_id": "roommates", "week_start": "2026-09-07"}).json()
+    missing = client.get(f"/recipes/{recipe_id}").json()["missing"]
+    listed = client.get("/grocery-list", params={"week_start": "2026-09-07"}).json()
 
     assert missing == ["chicken stock", "green onion"]
     assert [line["ingredient_name"] for line in listed["need"]] == missing

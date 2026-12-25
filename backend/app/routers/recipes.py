@@ -4,10 +4,11 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
+from app.auth import User, current_household, current_user
 from app.db import get_db
 from app.library import index
 from app.matching import canonical, is_staple, related, resolve_or_create_ingredient
-from app.models import MealPlanEntry, Recipe, RecipeIngredient
+from app.models import Household, MealPlanEntry, Recipe, RecipeIngredient
 from app.recipe_import import draft_line, read_line, read_recipe
 from app.safe_fetch import FetchError, fetch_page
 from app.schemas import (
@@ -27,7 +28,7 @@ router = APIRouter(prefix="/recipes", tags=["recipes"])
 PAGE_SIZE = 24
 
 
-def get_recipe_or_404(db: Session, recipe_id: int, household_id: str) -> Recipe:
+def get_recipe_or_404(db: Session, recipe_id: int, household_id: int) -> Recipe:
     recipe = db.query(Recipe).filter_by(id=recipe_id).first()
     # Another kitchen's recipe looks the same as one that doesn't exist.
     if recipe is None or recipe.household_id not in (None, household_id):
@@ -52,7 +53,7 @@ def _card(match: index.Match) -> RecipeCard:
     )
 
 
-def _details(db: Session, recipe: Recipe, household_id: str) -> RecipeOut:
+def _details(db: Session, recipe: Recipe, household_id: int) -> RecipeOut:
     kitchen = index.read_kitchen(db, household_id)
     names = [ri.ingredient.name for ri in recipe.ingredients]
     missing = [name for key, name in index.needed(names) if key not in kitchen.on_hand]
@@ -90,35 +91,39 @@ def _details(db: Session, recipe: Recipe, household_id: str) -> RecipeOut:
 
 @router.get("", response_model=RecipeResults)
 def search_recipes(
-    household_id: str | None = None,
     q: str = Query(default="", max_length=100),
     max_minutes: int | None = Query(default=None, ge=1),
     nutrition: list[Literal["high_protein", "lower_calorie"]] = Query(default=[]),
     kind: RecipeKind | None = None,
     page: int = Query(default=1, ge=1),
+    household: Household = Depends(current_household),
     db: Session = Depends(get_db),
 ):
-    found = index.search(db, household_id, q, max_minutes, tuple(nutrition), kind)
+    found = index.search(db, household.id, q, max_minutes, tuple(nutrition), kind)
     start = (page - 1) * PAGE_SIZE
     return RecipeResults(results=[_card(match) for match in found[start:start + PAGE_SIZE]], total=len(found))
 
 
 @router.get("/home", response_model=RecipeHome)
-def recipe_home(household_id: str, db: Session = Depends(get_db)):
-    sections = index.home(db, household_id)
+def recipe_home(household: Household = Depends(current_household), db: Session = Depends(get_db)):
+    sections = index.home(db, household.id)
     return RecipeHome(**{name: [_card(match) for match in matches] for name, matches in vars(sections).items()})
 
 
 @router.get("/{recipe_id}", response_model=RecipeOut)
-def get_recipe(recipe_id: int, household_id: str, db: Session = Depends(get_db)):
-    return _details(db, get_recipe_or_404(db, recipe_id, household_id), household_id)
+def get_recipe(
+    recipe_id: int,
+    household: Household = Depends(current_household),
+    db: Session = Depends(get_db),
+):
+    return _details(db, get_recipe_or_404(db, recipe_id, household.id), household.id)
 
 
 NUTRIENTS = ("calories", "protein", "fat", "carbs")
 
 
 @router.post("/preview", response_model=Draft)
-def preview_recipe(payload: RecipePreviewRequest):
+def preview_recipe(payload: RecipePreviewRequest, user: User = Depends(current_user)):
     if payload.url is None:
         return Draft(ingredients=[draft_line(text) for text in payload.ingredients])
     try:
@@ -160,8 +165,12 @@ def _fill(recipe: Recipe, payload: RecipeSave, ingredients: list[RecipeIngredien
 
 
 @router.post("", response_model=RecipeOut, status_code=201)
-def save_recipe(payload: RecipeSave, db: Session = Depends(get_db)):
-    recipe = Recipe(household_id=payload.household_id, source="kitchen", servings_estimated=False)
+def save_recipe(
+    payload: RecipeSave,
+    household: Household = Depends(current_household),
+    db: Session = Depends(get_db),
+):
+    recipe = Recipe(household_id=household.id, source="kitchen", servings_estimated=False)
     _fill(recipe, payload, _read_ingredients(db, payload.ingredients, []))
     for name in NUTRIENTS:
         setattr(recipe, name, getattr(payload, name))
@@ -170,13 +179,18 @@ def save_recipe(payload: RecipeSave, db: Session = Depends(get_db)):
         recipe.source_name = urlsplit(payload.source_url).hostname.removeprefix("www.")
     db.add(recipe)
     db.commit()
-    return _details(db, recipe, payload.household_id)
+    return _details(db, recipe, household.id)
 
 
 # Editing a library recipe makes this kitchen its own copy and leaves the shared one alone.
 @router.patch("/{recipe_id}", response_model=RecipeOut)
-def edit_recipe(recipe_id: int, payload: RecipeSave, db: Session = Depends(get_db)):
-    original = get_recipe_or_404(db, recipe_id, payload.household_id)
+def edit_recipe(
+    recipe_id: int,
+    payload: RecipeSave,
+    household: Household = Depends(current_household),
+    db: Session = Depends(get_db),
+):
+    original = get_recipe_or_404(db, recipe_id, household.id)
     ingredients = _read_ingredients(db, payload.ingredients, original.ingredients)
     unchanged = [ri.raw_text for ri in original.ingredients] == payload.ingredients
     # Nutrition is per serving: the same pot split differently can be worked out, a changed one can't.
@@ -190,7 +204,7 @@ def edit_recipe(recipe_id: int, payload: RecipeSave, db: Session = Depends(get_d
     recipe = original
     if original.household_id is None:
         recipe = Recipe(
-            household_id=payload.household_id, source="kitchen", copied_from_id=original.id,
+            household_id=household.id, source="kitchen", copied_from_id=original.id,
             source_name=original.source_name, source_url=original.source_url)
         db.add(recipe)
     _fill(recipe, payload, ingredients)
@@ -198,12 +212,16 @@ def edit_recipe(recipe_id: int, payload: RecipeSave, db: Session = Depends(get_d
     for name, value in nutrition.items():
         setattr(recipe, name, value)
     db.commit()
-    return _details(db, recipe, payload.household_id)
+    return _details(db, recipe, household.id)
 
 
 @router.delete("/{recipe_id}", status_code=204)
-def delete_recipe(recipe_id: int, household_id: str, db: Session = Depends(get_db)):
-    recipe = get_recipe_or_404(db, recipe_id, household_id)
+def delete_recipe(
+    recipe_id: int,
+    household: Household = Depends(current_household),
+    db: Session = Depends(get_db),
+):
+    recipe = get_recipe_or_404(db, recipe_id, household.id)
     if recipe.household_id is None:
         raise HTTPException(status_code=403, detail="Library recipes can't be deleted")
     planned = db.query(MealPlanEntry).filter_by(recipe_id=recipe.id).order_by(MealPlanEntry.week_start).first()

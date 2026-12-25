@@ -14,7 +14,6 @@ class IngredientMatch(BaseModel):
 
 
 class InventoryItemCreate(BaseModel):
-    household_id: str
     ingredient_name: str
     quantity: float = Field(gt=0)
     unit: str
@@ -35,7 +34,6 @@ class InventoryItemOut(BaseModel):
     id: int
     ingredient_id: int
     ingredient_name: str
-    household_id: str
     quantity: float
     unit: str
     added_date: datetime
@@ -146,7 +144,6 @@ def _filled(values: list[str]) -> list[str]:
 
 
 class RecipeSave(BaseModel):
-    household_id: str
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     kind: RecipeKind = "meal"
     servings: int = Field(ge=1, le=100)
@@ -160,12 +157,6 @@ class RecipeSave(BaseModel):
     protein: float | None = Field(default=None, ge=0)
     fat: float | None = Field(default=None, ge=0)
     carbs: float | None = Field(default=None, ge=0)
-
-
-class GroceryListRequest(BaseModel):
-    household_id: str
-    recipe_ids: list[int]
-    servings: dict[int, int]
 
 
 class StockNote(BaseModel):
@@ -193,12 +184,11 @@ class GroceryListResponse(BaseModel):
 
 
 class MealPlanEntryCreate(BaseModel):
-    household_id: str
     week_start: date
     day: int | None = Field(default=None, ge=0, le=6)
     recipe_id: int
     servings: int = Field(default=1, ge=1)
-    assigned_to: str | None = None
+    assigned_to_id: str | None = None
 
 
 class MealPlanEntryOut(BaseModel):
@@ -208,7 +198,8 @@ class MealPlanEntryOut(BaseModel):
     recipe_id: int
     recipe_name: str
     servings: int
-    assigned_to: str | None
+    assigned_to_id: str | None
+    assigned_to_name: str | None
     cooked_at: datetime | None
 
 
@@ -221,12 +212,12 @@ class CookResult(BaseModel):
 class MealPlanEntryUpdate(BaseModel):
     day: int | None = Field(default=None, ge=0, le=6)
     servings: int = Field(default=None, ge=1)
-    assigned_to: str | None = None
+    assigned_to_id: str | None = None
 
     @model_validator(mode="after")
     def require_a_field(self):
         if not self.model_fields_set:
-            raise ValueError("Send at least one of day, servings or assigned_to")
+            raise ValueError("Send at least one of day, servings or assigned_to_id")
         return self
 
 

@@ -1,19 +1,10 @@
 from datetime import date
 
 import pytest
-from fastapi.testclient import TestClient
 
-from app.db import get_db
-from app.main import app
 from app.safe_fetch import FetchError
 from app.models import Ingredient, InventoryItem, MealPlanEntry, Recipe, RecipeIngredient
-
-
-@pytest.fixture()
-def client(db_session):
-    app.dependency_overrides[get_db] = lambda: db_session
-    yield TestClient(app)
-    app.dependency_overrides.clear()
+from tests.conftest import HOME, OTHER
 
 
 def ingredient(db_session, name):
@@ -36,18 +27,18 @@ def add_recipe(db_session, name, needs, household_id=None, **fields):
     return recipe
 
 
-def stock(db_session, *names, household_id="roommates"):
+def stock(db_session, *names, household_id=HOME):
     for name in names:
         db_session.add(InventoryItem(ingredient=ingredient(db_session, name), household_id=household_id, quantity=1, unit="each"))
     db_session.commit()
 
 
 def home(client):
-    return client.get("/recipes/home", params={"household_id": "roommates"}).json()
+    return client.get("/recipes/home").json()
 
 
 def search(client, **params):
-    return client.get("/recipes", params={"household_id": "roommates", **params}).json()
+    return client.get("/recipes", params=params).json()
 
 
 def names(cards):
@@ -83,7 +74,7 @@ def test_home_puts_fewest_missing_then_most_used_first(client, db_session):
 
 def test_home_for_an_empty_kitchen(client, db_session):
     add_recipe(db_session, "Quick stew", ["beef"], minutes=30)
-    add_recipe(db_session, "Mine", ["egg"], household_id="roommates")
+    add_recipe(db_session, "Mine", ["egg"], household_id=HOME)
     body = home(client)
     assert names(body["starter"]) == ["Quick stew"]
     assert names(body["mine"]) == ["Mine"]
@@ -91,10 +82,10 @@ def test_home_for_an_empty_kitchen(client, db_session):
 
 
 def test_only_this_kitchens_recipes_and_stock_count(client, db_session):
-    stock(db_session, "egg", household_id="other")
+    stock(db_session, "egg", household_id=OTHER)
     stock(db_session, "rice")
-    add_recipe(db_session, "Theirs", ["rice"], household_id="other")
-    add_recipe(db_session, "Mine", ["rice"], household_id="roommates")
+    add_recipe(db_session, "Theirs", ["rice"], household_id=OTHER)
+    add_recipe(db_session, "Mine", ["rice"], household_id=HOME)
     add_recipe(db_session, "Eggs", ["egg"])
     add_recipe(db_session, "Gone", ["rice"], hidden=True)
     body = home(client)
@@ -104,11 +95,11 @@ def test_only_this_kitchens_recipes_and_stock_count(client, db_session):
     assert names(search(client)["results"]) == ["Mine", "Eggs"]
 
 
-def test_own_version_replaces_the_library_one(client, db_session):
+def test_own_version_replaces_the_library_one(client, other_client, db_session):
     original = add_recipe(db_session, "Original", ["rice"])
-    add_recipe(db_session, "My version", ["rice"], household_id="roommates", copied_from_id=original.id)
+    add_recipe(db_session, "My version", ["rice"], household_id=HOME, copied_from_id=original.id)
     assert names(search(client)["results"]) == ["My version"]
-    assert names(client.get("/recipes", params={"household_id": "other"}).json()["results"]) == ["Original"]
+    assert names(other_client.get("/recipes").json()["results"]) == ["Original"]
 
 
 def test_search_matches_titles_before_ingredients(client, db_session):
@@ -153,7 +144,7 @@ def test_recipe_details(client, db_session):
     recipe.ingredients[1].quantity = recipe.ingredients[1].unit = None
     db_session.commit()
 
-    body = client.get(f"/recipes/{recipe.id}", params={"household_id": "roommates"}).json()
+    body = client.get(f"/recipes/{recipe.id}").json()
 
     assert body["steps"] == ["Chop.", "Cook."]
     assert body["missing"] == ["chicken breast"]
@@ -165,42 +156,40 @@ def test_recipe_details(client, db_session):
 
 
 def test_details_of_another_kitchens_recipe_are_404(client, db_session):
-    recipe = add_recipe(db_session, "Theirs", ["rice"], household_id="other")
-    params = {"household_id": "roommates"}
-    assert client.get(f"/recipes/{recipe.id}", params=params).status_code == 404
-    assert client.delete(f"/recipes/{recipe.id}", params=params).status_code == 404
-    assert client.get("/recipes/999", params=params).status_code == 404
+    recipe = add_recipe(db_session, "Theirs", ["rice"], household_id=OTHER)
+    assert client.get(f"/recipes/{recipe.id}").status_code == 404
+    assert client.delete(f"/recipes/{recipe.id}").status_code == 404
+    assert client.get("/recipes/999").status_code == 404
     planned = client.post("/meal-plan", json={
-        "household_id": "roommates", "week_start": "2026-09-07", "recipe_id": recipe.id, "servings": 1})
+        "week_start": "2026-09-07", "recipe_id": recipe.id, "servings": 1})
     assert planned.status_code == 404
 
 
 def test_hidden_recipe_still_opens_from_the_plan(client, db_session):
     recipe = add_recipe(db_session, "Gone", ["rice"], hidden=True)
-    assert client.get(f"/recipes/{recipe.id}", params={"household_id": "roommates"}).status_code == 200
+    assert client.get(f"/recipes/{recipe.id}").status_code == 200
 
 
 def test_delete(client, db_session):
-    params = {"household_id": "roommates"}
     library = add_recipe(db_session, "Library", ["rice"])
-    mine = add_recipe(db_session, "Mine", ["rice"], household_id="roommates")
-    entry = MealPlanEntry(household_id="roommates", week_start=date(2026, 9, 7), recipe_id=mine.id, servings=1)
+    mine = add_recipe(db_session, "Mine", ["rice"], household_id=HOME)
+    entry = MealPlanEntry(household_id=HOME, week_start=date(2026, 9, 7), recipe_id=mine.id, servings=1)
     db_session.add(entry)
     db_session.commit()
 
-    assert client.delete(f"/recipes/{library.id}", params=params).status_code == 403
-    refused = client.delete(f"/recipes/{mine.id}", params=params)
+    assert client.delete(f"/recipes/{library.id}").status_code == 403
+    refused = client.delete(f"/recipes/{mine.id}")
     assert refused.status_code == 409
     assert "2026-09-07" in refused.json()["detail"]
     db_session.delete(entry)
     db_session.commit()
-    assert client.delete(f"/recipes/{mine.id}", params=params).status_code == 204
+    assert client.delete(f"/recipes/{mine.id}").status_code == 204
     assert names(search(client)["results"]) == ["Library"]
     assert db_session.query(RecipeIngredient).count() == 1
 
 
 NEW = {
-    "household_id": "roommates", "name": " Weeknight chili ", "servings": 4, "minutes": 40,
+    "name": " Weeknight chili ", "servings": 4, "minutes": 40,
     "ingredients": ["1 lb ground beef", "2 cans kidney beans, drained", "salt to taste"],
     "steps": ["Brown the beef.", "Add the rest."],
 }
@@ -233,7 +222,7 @@ def test_preview_reads_typed_lines(client):
     assert [(line["name"], line["unclear"]) for line in lines] == [("rice", False), ("", True)]
 
 
-def test_save_a_recipe(client, db_session):
+def test_save_a_recipe(client, other_client, db_session):
     response = client.post("/recipes", json={**NEW, "source_url": "https://www.x.test/chili", "calories": 500, "protein": 30})
     assert response.status_code == 201
     body = response.json()
@@ -246,7 +235,7 @@ def test_save_a_recipe(client, db_session):
     ]
     assert body["steps"] == NEW["steps"]
     assert names(home(client)["mine"]) == ["Weeknight chili"]
-    assert client.get(f"/recipes/{body['id']}", params={"household_id": "other"}).status_code == 404
+    assert other_client.get(f"/recipes/{body['id']}").status_code == 404
 
 
 @pytest.mark.parametrize("change", [
@@ -278,13 +267,13 @@ def test_edit_your_own_recipe(client, db_session):
     assert db_session.query(RecipeIngredient).count() == 1
 
 
-def test_editing_a_library_recipe_makes_your_own_copy(client, db_session):
+def test_editing_a_library_recipe_makes_your_own_copy(client, other_client, db_session):
     original = add_recipe(
         db_session, "Original", ["rice"], kind="side", library_key="k", servings=4, servings_estimated=True,
         source_name="Wikibooks", source_url="https://en.wikibooks.org/wiki/Cookbook:X")
     # Read by the better parser when the library was built, so an unchanged line keeps its reading.
     original.ingredients[0].quantity, original.ingredients[0].unit = 225, "g"
-    entry = MealPlanEntry(household_id="roommates", week_start=date(2026, 9, 7), recipe_id=original.id, servings=1)
+    entry = MealPlanEntry(household_id=HOME, week_start=date(2026, 9, 7), recipe_id=original.id, servings=1)
     db_session.add(entry)
     db_session.commit()
 
@@ -297,13 +286,13 @@ def test_editing_a_library_recipe_makes_your_own_copy(client, db_session):
     db_session.refresh(original)
     assert (original.name, len(original.ingredients), entry.recipe_id) == ("Original", 1, original.id)
     assert names(search(client)["results"]) == ["Mine"]
-    assert names(client.get("/recipes", params={"household_id": "other"}).json()["results"]) == ["Original"]
+    assert names(other_client.get("/recipes").json()["results"]) == ["Original"]
 
 
 def test_edit_refusals(client, db_session):
-    theirs = add_recipe(db_session, "Theirs", ["rice"], household_id="other")
+    theirs = add_recipe(db_session, "Theirs", ["rice"], household_id=OTHER)
     assert edit(client, theirs.id).status_code == 404
-    mine = add_recipe(db_session, "Mine", ["rice"], household_id="roommates")
+    mine = add_recipe(db_session, "Mine", ["rice"], household_id=HOME)
     assert edit(client, mine.id, ingredients=["("]).status_code == 422
     db_session.refresh(mine)
     assert (mine.name, len(mine.ingredients)) == ("Mine", 1)

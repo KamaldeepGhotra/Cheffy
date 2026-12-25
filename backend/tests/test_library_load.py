@@ -55,7 +55,7 @@ def test_changed_recipe_keeps_its_id(load, db_session):
 def test_dropped_recipe_is_hidden_and_can_return(load, db_session):
     load([record("a"), record("b")])
     dropped = db_session.query(Recipe).filter_by(library_key="b").one()
-    db_session.add(MealPlanEntry(household_id="h", week_start=date(2026, 9, 7), recipe_id=dropped.id, servings=2))
+    db_session.add(MealPlanEntry(household_id=1, week_start=date(2026, 9, 7), recipe_id=dropped.id, servings=2))
     db_session.commit()
     assert load([record("a")]).hidden == 1
     assert dropped.hidden and db_session.query(MealPlanEntry).one().recipe.name == "Soup"
@@ -65,11 +65,11 @@ def test_dropped_recipe_is_hidden_and_can_return(load, db_session):
 
 
 def test_kitchen_recipes_are_left_alone(load, db_session):
-    db_session.add(Recipe(name="Mine", instructions="x", household_id="roommates"))
+    db_session.add(Recipe(name="Mine", instructions="x", household_id=1))
     db_session.commit()
     load([record("a")])
     mine = db_session.query(Recipe).filter_by(name="Mine").one()
-    assert (mine.household_id, mine.hidden) == ("roommates", False)
+    assert (mine.household_id, mine.hidden) == (1, False)
 
 
 def test_shipped_file_is_complete():

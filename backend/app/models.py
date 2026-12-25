@@ -41,7 +41,7 @@ class InventoryItem(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     ingredient_id = Column(Integer, ForeignKey("ingredients.id"), nullable=False)
-    household_id = Column(String, nullable=False, index=True)
+    household_id = Column(Integer, ForeignKey("households.id"), nullable=False, index=True)
     quantity = Column(Float, nullable=False)
     unit = Column(String, nullable=False)
     added_date = Column(DateTime, default=lambda: datetime.now(timezone.utc))
@@ -62,7 +62,7 @@ class Recipe(Base):
     carbs = Column(Float, nullable=True)
     source = Column(String, default="ai_generated")
     # The kitchen that added it. Null means it came with the library and everyone sees it.
-    household_id = Column(String, nullable=True, index=True)
+    household_id = Column(Integer, ForeignKey("households.id"), nullable=True, index=True)
     source_name = Column(String, nullable=True)
     source_url = Column(String, nullable=True)
     kind = Column(String, nullable=False, default="meal", server_default="meal")
@@ -102,14 +102,15 @@ class MealPlanEntry(Base):
     __tablename__ = "meal_plan_entries"
 
     id = Column(Integer, primary_key=True, index=True)
-    household_id = Column(String, nullable=False, index=True)
+    household_id = Column(Integer, ForeignKey("households.id"), nullable=False, index=True)
     week_start = Column(Date, nullable=False, index=True)
     day = Column(Integer, nullable=True)
     recipe_id = Column(Integer, ForeignKey("recipes.id"), nullable=False)
     servings = Column(Integer, nullable=False, default=1)
-    assigned_to = Column(String, nullable=True)
+    assigned_to_id = Column(String(36), ForeignKey("profiles.id"), nullable=True)
     cooked_at = Column(DateTime, nullable=True)
     # What cooking took out of inventory, so undoing it can put exactly that back.
     cooked_deductions = Column(JSON, nullable=True)
 
     recipe = relationship("Recipe")
+    assigned_to = relationship("Profile")

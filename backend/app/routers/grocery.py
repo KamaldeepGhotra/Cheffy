@@ -3,11 +3,12 @@ from dataclasses import dataclass, field
 from datetime import date
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session, joinedload
+from app.auth import current_household
 from app.db import get_db
 from app.ingredient_rules import WATER
 from app.matching import canonical, is_staple
-from app.models import InventoryItem, MealPlanEntry, Recipe
-from app.schemas import GroceryListRequest, GroceryListResponse, GroceryLine, StockNote
+from app.models import Household, InventoryItem, MealPlanEntry, Recipe
+from app.schemas import GroceryListResponse, GroceryLine, StockNote
 from app.stock import Need, allocate
 from app.units import from_base, normalize_unit, to_base
 
@@ -59,7 +60,7 @@ def _lines(db: Session, servings_by_recipe: dict[int, int]) -> list[_Line]:
 
 def _build_list(
     db: Session,
-    household_id: str,
+    household_id: int,
     servings_by_recipe: dict[int, int],
     reserved_servings: dict[int, int] | None = None,
 ) -> GroceryListResponse:
@@ -106,25 +107,19 @@ def _servings_by_recipe(entries: list[MealPlanEntry]) -> dict[int, int]:
     return dict(servings)
 
 
-@router.post("/grocery-list", response_model=GroceryListResponse)
-def generate_grocery_list(payload: GroceryListRequest, db: Session = Depends(get_db)):
-    servings = {recipe_id: payload.servings.get(recipe_id, 1) for recipe_id in payload.recipe_ids}
-    return _build_list(db, payload.household_id, servings)
-
-
 # Everything the household is still going to cook this week, whether or not it has a day yet.
 # The browser sends current_week because only it knows the local date. Stock needed by uncooked
 # meals from then until this list's week is set aside first, so it isn't promised twice.
 @router.get("/grocery-list", response_model=GroceryListResponse)
 def week_grocery_list(
-    household_id: str,
     week_start: date,
     current_week: date | None = None,
+    household: Household = Depends(current_household),
     db: Session = Depends(get_db),
 ):
     uncooked = (
         db.query(MealPlanEntry)
-        .filter_by(household_id=household_id, cooked_at=None)
+        .filter_by(household_id=household.id, cooked_at=None)
         .order_by(MealPlanEntry.id)
     )
     this_week = uncooked.filter(MealPlanEntry.week_start == week_start).all()
@@ -134,4 +129,4 @@ def week_grocery_list(
             MealPlanEntry.week_start >= current_week, MealPlanEntry.week_start < week_start
         ).all()
 
-    return _build_list(db, household_id, _servings_by_recipe(this_week), _servings_by_recipe(earlier))
+    return _build_list(db, household.id, _servings_by_recipe(this_week), _servings_by_recipe(earlier))
