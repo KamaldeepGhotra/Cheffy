@@ -1,9 +1,11 @@
-from datetime import date
+from datetime import date, datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from app.cooking import deduct_stock, restore_stock
 from app.db import get_db
-from app.models import MealPlanEntry, Recipe
-from app.schemas import MealPlanEntryCreate, MealPlanEntryOut, MealPlanEntryUpdate
+from app.models import MealPlanEntry
+from app.routers.recipes import get_recipe_or_404
+from app.schemas import CookResult, MealPlanEntryCreate, MealPlanEntryOut, MealPlanEntryUpdate
 
 router = APIRouter(prefix="/meal-plan", tags=["meal-plan"])
 
@@ -17,6 +19,7 @@ def _to_out(entry: MealPlanEntry) -> MealPlanEntryOut:
         recipe_name=entry.recipe.name,
         servings=entry.servings,
         assigned_to=entry.assigned_to,
+        cooked_at=entry.cooked_at,
     )
 
 
@@ -40,8 +43,7 @@ def get_week(household_id: str, week_start: date, db: Session = Depends(get_db))
 
 @router.post("", response_model=MealPlanEntryOut, status_code=201)
 def add_entry(payload: MealPlanEntryCreate, db: Session = Depends(get_db)):
-    if not db.query(Recipe).filter_by(id=payload.recipe_id).first():
-        raise HTTPException(status_code=404, detail="Recipe not found")
+    get_recipe_or_404(db, payload.recipe_id, payload.household_id)
     entry = MealPlanEntry(**payload.model_dump())
     db.add(entry)
     db.commit()
@@ -52,7 +54,10 @@ def add_entry(payload: MealPlanEntryCreate, db: Session = Depends(get_db)):
 @router.patch("/{entry_id}", response_model=MealPlanEntryOut)
 def update_entry(entry_id: int, payload: MealPlanEntryUpdate, db: Session = Depends(get_db)):
     entry = _get_entry_or_404(db, entry_id)
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    fields = payload.model_dump(exclude_unset=True)
+    if "servings" in fields and entry.cooked_at is not None:
+        raise HTTPException(status_code=409, detail="Undo cooking before changing the servings")
+    for field, value in fields.items():
         setattr(entry, field, value)
     db.commit()
     db.refresh(entry)
@@ -64,3 +69,38 @@ def delete_entry(entry_id: int, db: Session = Depends(get_db)):
     entry = _get_entry_or_404(db, entry_id)
     db.delete(entry)
     db.commit()
+
+
+def _claim(db: Session, entry_id: int, cooked: bool) -> bool:
+    """Flip the cooked state in one conditional update, so two phones can't both change the stock."""
+    current = MealPlanEntry.cooked_at.is_(None) if cooked else MealPlanEntry.cooked_at.is_not(None)
+    value = datetime.now(timezone.utc) if cooked else None
+    changed = (
+        db.query(MealPlanEntry)
+        .filter(MealPlanEntry.id == entry_id, current)
+        .update({"cooked_at": value}, synchronize_session="fetch")
+    )
+    return changed == 1
+
+
+@router.post("/{entry_id}/cook", response_model=CookResult)
+def cook_entry(entry_id: int, db: Session = Depends(get_db)):
+    entry = _get_entry_or_404(db, entry_id)
+    if not _claim(db, entry_id, cooked=True):
+        raise HTTPException(status_code=409, detail="This meal is already marked as cooked")
+    entry.cooked_deductions, check = deduct_stock(db, entry)
+    db.commit()
+    db.refresh(entry)
+    return CookResult(entry=_to_out(entry), check=check)
+
+
+@router.delete("/{entry_id}/cook", response_model=MealPlanEntryOut)
+def undo_cook(entry_id: int, db: Session = Depends(get_db)):
+    entry = _get_entry_or_404(db, entry_id)
+    if not _claim(db, entry_id, cooked=False):
+        raise HTTPException(status_code=409, detail="This meal isn't marked as cooked")
+    restore_stock(db, entry)
+    entry.cooked_deductions = None
+    db.commit()
+    db.refresh(entry)
+    return _to_out(entry)

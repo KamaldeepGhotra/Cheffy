@@ -1,5 +1,10 @@
-from pydantic import BaseModel, Field, model_validator
 from datetime import date, datetime
+from typing import Annotated, Literal
+from urllib.parse import urlsplit
+
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints, model_validator
+
+RecipeKind = Literal["meal", "side", "bread", "dessert", "drink"]
 
 
 class IngredientMatch(BaseModel):
@@ -11,8 +16,19 @@ class IngredientMatch(BaseModel):
 class InventoryItemCreate(BaseModel):
     household_id: str
     ingredient_name: str
-    quantity: float
+    quantity: float = Field(gt=0)
     unit: str
+
+
+class InventoryItemUpdate(BaseModel):
+    quantity: float = Field(default=None, gt=0)
+    unit: str = None
+
+    @model_validator(mode="after")
+    def require_a_field(self):
+        if not self.model_fields_set:
+            raise ValueError("Send at least one of quantity or unit")
+        return self
 
 
 class InventoryItemOut(BaseModel):
@@ -28,66 +44,122 @@ class InventoryItemOut(BaseModel):
         from_attributes = True
 
 
-class RecipeSearchRequest(BaseModel):
-    query: str
-    household_id: str | None = None
-    count: int = Field(default=3, ge=1, le=6)
+class RecipeCard(BaseModel):
+    id: int
+    name: str
+    kind: str
+    minutes: int | None
+    servings: int
+    # True when the source didn't say, so the app shows "about 4".
+    servings_estimated: bool
+    calories: float | None
+    protein: float | None
+    # What isn't in the kitchen, without staples like salt and oil.
+    missing: list[str]
+    uses: int
+    mine: bool
+
+
+class RecipeResults(BaseModel):
+    results: list[RecipeCard]
+    total: int
+
+
+class RecipeHome(BaseModel):
+    cook_now: list[RecipeCard]
+    small_shop: list[RecipeCard]
+    # Only filled while the kitchen is empty.
+    starter: list[RecipeCard]
+    mine: list[RecipeCard]
 
 
 class RecipeIngredientOut(BaseModel):
     ingredient_id: int
     ingredient_name: str
-    quantity: float
-    unit: str
+    quantity: float | None
+    unit: str | None
+    raw_text: str
+    status: Literal["have", "missing", "staple"]
+    # Other kinds of the same thing on hand, like thighs when the recipe wants breasts.
+    related: list[str]
 
 
 class RecipeOut(BaseModel):
     id: int
     name: str
+    kind: str
+    minutes: int | None
     servings: int
-    instructions: str
+    servings_estimated: bool
     calories: float | None
     protein: float | None
     fat: float | None
     carbs: float | None
+    source_name: str | None
+    source_url: str | None
+    steps: list[str]
     ingredients: list[RecipeIngredientOut]
+    missing: list[str]
+    mine: bool
 
 
-class RankedRecipeOut(RecipeOut):
-    match_percentage: float
-    missing_ingredients: list[str]
-
-
-class CandidateIngredient(BaseModel):
+class DraftLine(BaseModel):
+    text: str
+    quantity: float | None
+    unit: str | None
     name: str
-    prep: str = ""
-    quantity: float
-    unit: str
+    # Probably misread, so the form asks the person to look at it.
+    unclear: bool
 
 
-# A search result. Scored against inventory but not saved, so it has no id until
-# the client posts it back to POST /recipes.
-class RecipeCandidate(BaseModel):
-    name: str
-    servings: int
-    instructions: str
-    ingredients: list[CandidateIngredient]
+# A recipe read from a page, or lines someone typed. Nothing is saved yet.
+class Draft(BaseModel):
+    name: str = ""
+    servings: int | None = None
+    minutes: int | None = None
+    ingredients: list[DraftLine] = []
+    steps: list[str] = []
     calories: float | None = None
     protein: float | None = None
     fat: float | None = None
     carbs: float | None = None
-    match_percentage: float
-    missing_ingredients: list[str]
+    source_url: str | None = None
+    source_name: str | None = None
 
 
-class RecipeSaveRequest(BaseModel):
-    candidate: RecipeCandidate
-    household_id: str | None = None
+class RecipePreviewRequest(BaseModel):
+    """Either a link to read, or ingredient lines someone typed."""
+    url: str | None = Field(default=None, max_length=2000)
+    ingredients: list[Annotated[str, Field(max_length=500)]] = Field(default=[], max_length=100)
 
 
-class RecipeSuggestRequest(BaseModel):
+def _web_link(value: str) -> str:
+    parts = urlsplit(value)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise ValueError("Only links to web pages can be saved")
+    return value
+
+
+def _filled(values: list[str]) -> list[str]:
+    # One line each: steps are stored separated by line breaks.
+    return [text for text in (" ".join(value.split()) for value in values) if text]
+
+
+class RecipeSave(BaseModel):
     household_id: str
-    count: int = Field(default=3, ge=1, le=6)
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    kind: RecipeKind = "meal"
+    servings: int = Field(ge=1, le=100)
+    minutes: int | None = Field(default=None, ge=1, le=20_000)
+    ingredients: Annotated[
+        list[Annotated[str, Field(max_length=500)]], AfterValidator(_filled), Field(min_length=1, max_length=100)]
+    steps: Annotated[list[Annotated[str, Field(max_length=2000)]], AfterValidator(_filled), Field(max_length=100)] = []
+    source_url: Annotated[str, Field(max_length=2000), AfterValidator(_web_link)] | None = None
+    # Per serving, as the page stated them.
+    calories: float | None = Field(default=None, ge=0)
+    protein: float | None = Field(default=None, ge=0)
+    fat: float | None = Field(default=None, ge=0)
+    carbs: float | None = Field(default=None, ge=0)
 
 
 class GroceryListRequest(BaseModel):
@@ -96,17 +168,28 @@ class GroceryListRequest(BaseModel):
     servings: dict[int, int]
 
 
+class StockNote(BaseModel):
+    name: str
+    quantity: float
+    unit: str
+
+
 class GroceryLine(BaseModel):
     ingredient_id: int
     ingredient_name: str
-    needed: float
-    unit: str
+    # Both null when no recipe gives an amount.
+    needed: float | None
+    unit: str | None
     recipes: list[str] = []
+    # Stock in units that can't be compared with this line, e.g. "1 bag" against cups.
+    also_have: list[StockNote] = []
 
 
 class GroceryListResponse(BaseModel):
     have: list[GroceryLine]
     need: list[GroceryLine]
+    # Staples like salt and oil that aren't in inventory: probably there, just not tracked.
+    check: list[GroceryLine]
 
 
 class MealPlanEntryCreate(BaseModel):
@@ -126,6 +209,13 @@ class MealPlanEntryOut(BaseModel):
     recipe_name: str
     servings: int
     assigned_to: str | None
+    cooked_at: datetime | None
+
+
+class CookResult(BaseModel):
+    entry: MealPlanEntryOut
+    # Ingredients whose stock could not be converted, for a person to look at.
+    check: list[str]
 
 
 class MealPlanEntryUpdate(BaseModel):

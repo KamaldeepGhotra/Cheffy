@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { DAY_NAMES, dayOfWeek, shiftWeeks, startOfWeek, toISODate, todayIndex } from './week.js'
+import { DAY_NAMES, dayOfWeek, shiftWeeks, startOfWeek, toISODate, todayIndex, planLabel, formatDay } from './week.js'
 
 describe('week helpers', () => {
   it('finds the Monday of a mid-week date', () => {
@@ -54,5 +54,18 @@ describe('todayIndex', () => {
 
   it('defaults to now', () => {
     expect(todayIndex()).toBe(todayIndex(new Date()))
+  })
+})
+
+describe('planLabel', () => {
+  const thursday = new Date(2026, 11, 31)
+
+  it('says this week for the current week', () => {
+    expect(planLabel(new Date(2026, 11, 28), thursday)).toBe('Plan this week')
+  })
+
+  it('names any other week by its Monday', () => {
+    const monday = new Date(2027, 0, 4)
+    expect(planLabel(monday, thursday)).toBe(`Plan for week of ${formatDay(monday)}`)
   })
 })

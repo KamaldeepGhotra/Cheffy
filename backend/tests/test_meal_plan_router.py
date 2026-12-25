@@ -29,7 +29,7 @@ def test_add_and_list_entries_for_a_week(db_session):
         "day": 2,
         "recipe_id": recipe.id,
         "servings": 2,
-        "assigned_to": "Andreas",
+        "assigned_to": "Sam",
     })
     assert created.status_code == 201
     assert created.json()["recipe_name"] == "Chicken Fried Rice"
@@ -39,7 +39,7 @@ def test_add_and_list_entries_for_a_week(db_session):
     body = listed.json()
     assert len(body) == 1
     assert body[0]["day"] == 2
-    assert body[0]["assigned_to"] == "Andreas"
+    assert body[0]["assigned_to"] == "Sam"
     assert body[0]["servings"] == 2
 
     app.dependency_overrides.clear()
@@ -125,10 +125,10 @@ def test_planned_entry_has_no_day_until_scheduled(db_session):
     assert body["assigned_to"] is None
     assert body["servings"] == 1
 
-    scheduled = client.patch(f"/meal-plan/{body['id']}", json={"day": 2, "assigned_to": "Andreas"})
+    scheduled = client.patch(f"/meal-plan/{body['id']}", json={"day": 2, "assigned_to": "Sam"})
     assert scheduled.status_code == 200
     assert scheduled.json()["day"] == 2
-    assert scheduled.json()["assigned_to"] == "Andreas"
+    assert scheduled.json()["assigned_to"] == "Sam"
     assert scheduled.json()["servings"] == 1
 
     listed = client.get("/meal-plan", params={"household_id": "roommates", "week_start": "2026-09-14"}).json()

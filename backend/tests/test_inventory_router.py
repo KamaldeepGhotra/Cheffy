@@ -158,3 +158,69 @@ def test_name_that_resolves_to_existing_ingredient_merges(db_session):
     assert response.json()["ingredient_name"] == "chicken breast"
 
     app.dependency_overrides.clear()
+
+
+def stock(client):
+    return client.get("/inventory", params={"household_id": "roommates"}).json()
+
+
+def test_patch_changes_quantity_and_unit(db_session):
+    client = make_client(db_session)
+    item_id = add(client, "chicken breast", 1, "each").json()["id"]
+
+    response = client.patch(f"/inventory/{item_id}", json={"quantity": 2, "unit": "pounds"})
+
+    assert response.status_code == 200
+    assert (response.json()["quantity"], response.json()["unit"]) == (2, "lb")
+    # A field left out stays as it was.
+    assert client.patch(f"/inventory/{item_id}", json={"quantity": 3}).json()["unit"] == "lb"
+
+    app.dependency_overrides.clear()
+
+
+def test_patch_to_a_unit_already_in_use_merges(db_session):
+    client = make_client(db_session)
+    pounds_id = add(client, "chicken breast", 1, "lb").json()["id"]
+    add(client, "chicken breast", 200, "g")
+    add(client, "rice", 50, "g")
+
+    response = client.patch(f"/inventory/{pounds_id}", json={"quantity": 100, "unit": "g"})
+
+    assert response.json()["quantity"] == 300
+    assert sorted((i["ingredient_name"], i["quantity"], i["unit"]) for i in stock(client)) == [
+        ("chicken breast", 300, "g"), ("rice", 50, "g"),
+    ]
+
+    app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize("quantity", [0, -3])
+def test_non_positive_quantities_are_rejected(db_session, quantity):
+    client = make_client(db_session)
+    item_id = add(client, "milk", 1, "l").json()["id"]
+
+    assert add(client, "milk", quantity, "l").status_code == 422
+    assert client.patch(f"/inventory/{item_id}", json={"quantity": quantity}).status_code == 422
+    assert stock(client)[0]["quantity"] == 1
+
+    app.dependency_overrides.clear()
+
+
+def test_patch_bad_bodies_are_422_and_unknown_id_is_404(db_session):
+    client = make_client(db_session)
+    item_id = add(client, "milk", 1, "l").json()["id"]
+
+    assert client.patch(f"/inventory/{item_id}", json={}).status_code == 422
+    assert client.patch(f"/inventory/{item_id}", json={"quantity": None}).status_code == 422
+    assert client.patch("/inventory/999", json={"quantity": 2}).status_code == 404
+
+    app.dependency_overrides.clear()
+
+
+def test_blank_name_is_422(db_session):
+    client = make_client(db_session)
+
+    assert add(client, "  ", 1, "l").status_code == 422
+    assert stock(client) == []
+
+    app.dependency_overrides.clear()

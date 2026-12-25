@@ -1,8 +1,8 @@
-export const MEMBERS = ['Andreas', 'Kam']
+export const MEMBERS = ['Kam']
 
 const KEY = 'cheffy.me'
 
-// 'Andreas' | 'Kam' | null. Anything else in storage is treated as not chosen.
+// 'Kam' | null. Anything else in storage is treated as not chosen.
 export function getMe() {
   try {
     const value = localStorage.getItem(KEY)

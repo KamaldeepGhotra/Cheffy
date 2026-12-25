@@ -1,0 +1,3 @@
+# Only for building the recipe library on a developer's machine. The server never installs this.
+-r ../../backend/requirements.txt
+ingredient-parser-nlp==2.11.0

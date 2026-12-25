@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import InventoryPage from './pages/InventoryPage.jsx'
-import RecipeSearchPage from './pages/RecipeSearchPage.jsx'
+import RecipesPage from './pages/RecipesPage.jsx'
 import GroceryListPage from './pages/GroceryListPage.jsx'
 import MealPlanPage from './pages/MealPlanPage.jsx'
 import { MEMBERS, getMe, setMe } from './me.js'
+import { startOfWeek } from './week.js'
 
 const TABS = {
-  recipes: RecipeSearchPage,
+  recipes: RecipesPage,
   inventory: InventoryPage,
   grocery: GroceryListPage,
   'meal plan': MealPlanPage,
@@ -16,6 +17,8 @@ const TAB_KEYS = Object.keys(TABS)
 export default function App() {
   const [tab, setTab] = useState('recipes')
   const [me, setMeState] = useState(getMe)
+  // Shared, so planning, shopping and scheduling always mean the same week.
+  const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()))
   const ActivePage = TABS[tab]
 
   function pick(name) {
@@ -72,7 +75,7 @@ export default function App() {
         </button>
       </header>
       <main className={`page${tab === 'recipes' ? ' page-wide' : ''}`}>
-        <ActivePage />
+        <ActivePage weekStart={weekStart} onWeekChange={setWeekStart} />
       </main>
     </div>
   )

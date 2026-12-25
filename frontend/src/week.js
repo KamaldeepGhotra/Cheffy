@@ -35,3 +35,8 @@ export function toISODate(date) {
 export function formatDay(date) {
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }
+
+export function planLabel(weekStart, today = new Date()) {
+  const thisWeek = toISODate(startOfWeek(today)) === toISODate(weekStart)
+  return thisWeek ? 'Plan this week' : `Plan for week of ${formatDay(weekStart)}`
+}

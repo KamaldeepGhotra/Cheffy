@@ -2,6 +2,7 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
+from app.library import index
 from app.db import Base
 from app import models  # noqa: F401 ensures models are registered on Base
 
@@ -20,3 +21,8 @@ def db_session():
         yield session
     finally:
         session.close()
+
+
+@pytest.fixture(autouse=True)
+def fresh_library_index():
+    index.reset()

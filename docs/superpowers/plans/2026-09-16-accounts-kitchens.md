@@ -1,5 +1,7 @@
 # Accounts and Kitchens Implementation Plan
 
+> **Do not execute.** Written for the 2026-09-15 design, which was revised on 2026-12-25. To be rewritten once that revision is approved. The ownership split below no longer applies: Kam is the only developer.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Replace the hardcoded single-kitchen prototype with real accounts, shared kitchens joined by invite code, and per-kitchen data isolation enforced on every endpoint.

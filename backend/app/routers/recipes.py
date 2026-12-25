@@ -1,178 +1,216 @@
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Literal
+from urllib.parse import urlsplit
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
+
 from app.db import get_db
-from app.gemini_client import GeminiError, search_recipes, suggest_recipes
-from app.matching import normalize_ingredient_name, resolve_or_create_ingredient
-from app.models import DEFAULT_RECIPE_SERVINGS, Ingredient, InventoryItem, Recipe, RecipeIngredient
-from app.recipe_ranking import compute_match, match_candidate
+from app.library import index
+from app.matching import canonical, is_staple, related, resolve_or_create_ingredient
+from app.models import MealPlanEntry, Recipe, RecipeIngredient
+from app.recipe_import import draft_line, read_line, read_recipe
+from app.safe_fetch import FetchError, fetch_page
 from app.schemas import (
-    CandidateIngredient,
-    RankedRecipeOut,
-    RecipeCandidate,
+    Draft,
+    RecipeCard,
+    RecipeHome,
     RecipeIngredientOut,
-    RecipeSaveRequest,
-    RecipeSearchRequest,
-    RecipeSuggestRequest,
+    RecipeKind,
+    RecipeOut,
+    RecipePreviewRequest,
+    RecipeResults,
+    RecipeSave,
 )
-from app.units import normalize_unit
 
 router = APIRouter(prefix="/recipes", tags=["recipes"])
 
-UNAVAILABLE = "Recipe service unavailable, try again"
-MAX_SERVINGS = 12
+PAGE_SIZE = 24
 
 
-def _clamp_servings(value) -> int:
-    try:
-        servings = int(value)
-    except (TypeError, ValueError):
-        return DEFAULT_RECIPE_SERVINGS
-    return max(1, min(MAX_SERVINGS, servings))
-
-
-def _persist_recipe(db: Session, info: dict) -> Recipe:
-    recipe = Recipe(
-        name=info["name"],
-        servings=_clamp_servings(info.get("servings", DEFAULT_RECIPE_SERVINGS)),
-        instructions=info["instructions"],
-        calories=info.get("calories"),
-        protein=info.get("protein"),
-        fat=info.get("fat"),
-        carbs=info.get("carbs"),
-        source="ai_generated",
-    )
-    db.add(recipe)
-    db.flush()
-    for raw in info["ingredients"]:
-        try:
-            ingredient = resolve_or_create_ingredient(db, raw["name"])
-        except ValueError as exc:
-            raise GeminiError(f"Malformed ingredient name: {raw.get('name')!r}") from exc
-        db.add(RecipeIngredient(
-            recipe_id=recipe.id,
-            ingredient_id=ingredient.id,
-            quantity=raw["quantity"],
-            unit=normalize_unit(raw["unit"]),
-        ))
-    db.commit()
-    db.refresh(recipe)
+def get_recipe_or_404(db: Session, recipe_id: int, household_id: str) -> Recipe:
+    recipe = db.query(Recipe).filter_by(id=recipe_id).first()
+    # Another kitchen's recipe looks the same as one that doesn't exist.
+    if recipe is None or recipe.household_id not in (None, household_id):
+        raise HTTPException(status_code=404, detail="Recipe not found")
     return recipe
 
 
-def _on_hand_ids(db: Session, household_id: str | None) -> set[int]:
-    if not household_id:
-        return set()
-    rows = db.query(InventoryItem.ingredient_id).filter_by(household_id=household_id).all()
-    return {row[0] for row in rows}
-
-
-def _on_hand_names(db: Session, household_id: str) -> list[str]:
-    rows = (
-        db.query(Ingredient.name)
-        .join(InventoryItem, InventoryItem.ingredient_id == Ingredient.id)
-        .filter(InventoryItem.household_id == household_id)
-        .distinct()
-        .all()
+def _card(match: index.Match) -> RecipeCard:
+    entry = match.entry
+    return RecipeCard(
+        id=entry.id,
+        name=entry.name,
+        kind=entry.kind,
+        minutes=entry.minutes,
+        servings=entry.servings,
+        servings_estimated=entry.servings_estimated,
+        calories=entry.calories,
+        protein=entry.protein,
+        missing=list(match.missing),
+        uses=match.uses,
+        mine=entry.household_id is not None,
     )
-    return [row[0] for row in rows]
 
 
-def _to_ranked(recipe: Recipe, on_hand: set[int]) -> RankedRecipeOut:
-    percentage, missing = compute_match(recipe, on_hand)
-    return RankedRecipeOut(
+def _details(db: Session, recipe: Recipe, household_id: str) -> RecipeOut:
+    kitchen = index.read_kitchen(db, household_id)
+    names = [ri.ingredient.name for ri in recipe.ingredients]
+    missing = [name for key, name in index.needed(names) if key not in kitchen.on_hand]
+    ingredients = []
+    for ri, name in zip(recipe.ingredients, names):
+        on_hand = canonical(name) in kitchen.on_hand
+        ingredients.append(RecipeIngredientOut(
+            ingredient_id=ri.ingredient_id,
+            ingredient_name=name,
+            quantity=ri.quantity,
+            unit=ri.unit,
+            raw_text=ri.raw_text,
+            status="have" if on_hand else "staple" if is_staple(name) else "missing",
+            related=[] if on_hand else related(list(kitchen.stock), name),
+        ))
+    return RecipeOut(
         id=recipe.id,
         name=recipe.name,
+        kind=recipe.kind,
+        minutes=recipe.minutes,
         servings=recipe.servings,
-        instructions=recipe.instructions,
+        servings_estimated=recipe.servings_estimated,
         calories=recipe.calories,
         protein=recipe.protein,
         fat=recipe.fat,
         carbs=recipe.carbs,
-        ingredients=[
-            RecipeIngredientOut(
-                ingredient_id=ri.ingredient_id,
-                ingredient_name=ri.ingredient.name,
-                quantity=ri.quantity,
-                unit=ri.unit,
-            )
-            for ri in recipe.ingredients
-        ],
-        match_percentage=percentage,
-        missing_ingredients=missing,
+        source_name=recipe.source_name,
+        source_url=recipe.source_url,
+        steps=[step for step in recipe.instructions.split("\n") if step.strip()],
+        ingredients=ingredients,
+        missing=missing,
+        mine=recipe.household_id is not None,
     )
 
 
-def _ranked(recipes: list[Recipe], on_hand: set[int]) -> list[RankedRecipeOut]:
-    ranked = [_to_ranked(recipe, on_hand) for recipe in recipes]
-    ranked.sort(key=lambda r: (-r.match_percentage, -r.id))
-    return ranked
+@router.get("", response_model=RecipeResults)
+def search_recipes(
+    household_id: str | None = None,
+    q: str = Query(default="", max_length=100),
+    max_minutes: int | None = Query(default=None, ge=1),
+    nutrition: list[Literal["high_protein", "lower_calorie"]] = Query(default=[]),
+    kind: RecipeKind | None = None,
+    page: int = Query(default=1, ge=1),
+    db: Session = Depends(get_db),
+):
+    found = index.search(db, household_id, q, max_minutes, tuple(nutrition), kind)
+    start = (page - 1) * PAGE_SIZE
+    return RecipeResults(results=[_card(match) for match in found[start:start + PAGE_SIZE]], total=len(found))
 
 
-def _to_candidate(db: Session, info: dict, on_hand: set[int]) -> RecipeCandidate:
-    raw_ingredients = info["ingredients"]
-    percentage, missing = match_candidate(db, [raw["name"] for raw in raw_ingredients], on_hand)
-    return RecipeCandidate(
-        name=info["name"],
-        servings=_clamp_servings(info.get("servings", DEFAULT_RECIPE_SERVINGS)),
-        instructions=info["instructions"],
-        ingredients=[
-            CandidateIngredient(
-                name=raw["name"],
-                prep=raw.get("prep") or "",
-                quantity=raw["quantity"],
-                unit=normalize_unit(raw["unit"]),
-            )
-            for raw in raw_ingredients
-        ],
-        calories=info.get("calories"),
-        protein=info.get("protein"),
-        fat=info.get("fat"),
-        carbs=info.get("carbs"),
-        match_percentage=percentage,
-        missing_ingredients=missing,
-    )
+@router.get("/home", response_model=RecipeHome)
+def recipe_home(household_id: str, db: Session = Depends(get_db)):
+    sections = index.home(db, household_id)
+    return RecipeHome(**{name: [_card(match) for match in matches] for name, matches in vars(sections).items()})
 
 
-# Deliberately saves nothing: the user picks one of these and posts it back to POST /recipes,
-# so rejected results never reach the library.
-@router.post("/search", response_model=list[RecipeCandidate])
-def search_recipe(payload: RecipeSearchRequest, db: Session = Depends(get_db)):
+@router.get("/{recipe_id}", response_model=RecipeOut)
+def get_recipe(recipe_id: int, household_id: str, db: Session = Depends(get_db)):
+    return _details(db, get_recipe_or_404(db, recipe_id, household_id), household_id)
+
+
+NUTRIENTS = ("calories", "protein", "fat", "carbs")
+
+
+@router.post("/preview", response_model=Draft)
+def preview_recipe(payload: RecipePreviewRequest):
+    if payload.url is None:
+        return Draft(ingredients=[draft_line(text) for text in payload.ingredients])
     try:
-        infos = search_recipes(payload.query, payload.count)
-    except GeminiError:
-        raise HTTPException(status_code=502, detail=UNAVAILABLE)
-    on_hand = _on_hand_ids(db, payload.household_id)
-    return [_to_candidate(db, info, on_hand) for info in infos]
-
-
-@router.post("", response_model=RankedRecipeOut, status_code=201)
-def save_recipe(payload: RecipeSaveRequest, db: Session = Depends(get_db)):
-    try:
-        recipe = _persist_recipe(db, payload.candidate.model_dump())
-    except GeminiError as exc:
-        db.rollback()
+        page = fetch_page(payload.url)
+    except FetchError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
-    return _to_ranked(recipe, _on_hand_ids(db, payload.household_id))
+    draft = read_recipe(page, payload.url.strip())
+    if draft is None:
+        raise HTTPException(status_code=422, detail="No recipe found on that page")
+    return draft
 
 
-@router.post("/suggest", response_model=list[RankedRecipeOut], status_code=201)
-def suggest(payload: RecipeSuggestRequest, db: Session = Depends(get_db)):
-    try:
-        infos = suggest_recipes(_on_hand_names(db, payload.household_id), payload.count)
-        known = {normalize_ingredient_name(row[0]) for row in db.query(Recipe.name).all()}
-        created = []
-        for info in infos:
-            key = normalize_ingredient_name(info["name"])
-            if key in known:
-                continue
-            known.add(key)
-            created.append(_persist_recipe(db, info))
-    except GeminiError:
-        db.rollback()
-        raise HTTPException(status_code=502, detail=UNAVAILABLE)
-    return _ranked(created, _on_hand_ids(db, payload.household_id))
+def _read_ingredients(db: Session, lines: list[str], known: list[RecipeIngredient]) -> list[RecipeIngredient]:
+    # A line nobody touched keeps how it was read before, which for the library was more careful.
+    before = {ri.raw_text: ri for ri in known}
+    rows = []
+    for position, text in enumerate(lines):
+        if text in before:
+            old = before[text]
+            ingredient_id, quantity, unit = old.ingredient_id, old.quantity, old.unit
+        else:
+            quantity, unit, name = read_line(text)
+            try:
+                ingredient_id = resolve_or_create_ingredient(db, name).id
+            except ValueError:
+                raise HTTPException(status_code=422, detail=f"Which ingredient is this? {text}")
+        rows.append(RecipeIngredient(
+            ingredient_id=ingredient_id, quantity=quantity, unit=unit, raw_text=text, position=position))
+    return rows
 
 
-@router.get("", response_model=list[RankedRecipeOut])
-def list_recipes(household_id: str | None = None, db: Session = Depends(get_db)):
-    return _ranked(db.query(Recipe).all(), _on_hand_ids(db, household_id))
+def _fill(recipe: Recipe, payload: RecipeSave, ingredients: list[RecipeIngredient]) -> None:
+    recipe.name = payload.name
+    recipe.kind = payload.kind
+    recipe.minutes = payload.minutes
+    recipe.servings = payload.servings
+    recipe.instructions = "\n".join(payload.steps)
+    recipe.ingredients = ingredients
+
+
+@router.post("", response_model=RecipeOut, status_code=201)
+def save_recipe(payload: RecipeSave, db: Session = Depends(get_db)):
+    recipe = Recipe(household_id=payload.household_id, source="kitchen", servings_estimated=False)
+    _fill(recipe, payload, _read_ingredients(db, payload.ingredients, []))
+    for name in NUTRIENTS:
+        setattr(recipe, name, getattr(payload, name))
+    if payload.source_url:
+        recipe.source_url = payload.source_url
+        recipe.source_name = urlsplit(payload.source_url).hostname.removeprefix("www.")
+    db.add(recipe)
+    db.commit()
+    return _details(db, recipe, payload.household_id)
+
+
+# Editing a library recipe makes this kitchen its own copy and leaves the shared one alone.
+@router.patch("/{recipe_id}", response_model=RecipeOut)
+def edit_recipe(recipe_id: int, payload: RecipeSave, db: Session = Depends(get_db)):
+    original = get_recipe_or_404(db, recipe_id, payload.household_id)
+    ingredients = _read_ingredients(db, payload.ingredients, original.ingredients)
+    unchanged = [ri.raw_text for ri in original.ingredients] == payload.ingredients
+    # Nutrition is per serving: the same pot split differently can be worked out, a changed one can't.
+    share = original.servings / payload.servings
+    nutrition = {
+        name: round(value * share, 1) if unchanged and (value := getattr(original, name)) is not None else None
+        for name in NUTRIENTS
+    }
+
+    still_a_guess = original.servings_estimated and original.servings == payload.servings
+    recipe = original
+    if original.household_id is None:
+        recipe = Recipe(
+            household_id=payload.household_id, source="kitchen", copied_from_id=original.id,
+            source_name=original.source_name, source_url=original.source_url)
+        db.add(recipe)
+    _fill(recipe, payload, ingredients)
+    recipe.servings_estimated = still_a_guess
+    for name, value in nutrition.items():
+        setattr(recipe, name, value)
+    db.commit()
+    return _details(db, recipe, payload.household_id)
+
+
+@router.delete("/{recipe_id}", status_code=204)
+def delete_recipe(recipe_id: int, household_id: str, db: Session = Depends(get_db)):
+    recipe = get_recipe_or_404(db, recipe_id, household_id)
+    if recipe.household_id is None:
+        raise HTTPException(status_code=403, detail="Library recipes can't be deleted")
+    planned = db.query(MealPlanEntry).filter_by(recipe_id=recipe.id).order_by(MealPlanEntry.week_start).first()
+    if planned:
+        raise HTTPException(
+            status_code=409,
+            detail=f"This recipe is on the meal plan for the week of {planned.week_start}. Remove it there first.",
+        )
+    db.delete(recipe)
+    db.commit()

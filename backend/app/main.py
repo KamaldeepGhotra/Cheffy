@@ -1,19 +1,11 @@
 import os
-from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app import models  # noqa: F401
-from app.db import Base, engine
 from app.routers import ingredients, inventory, recipes, grocery, meal_plan
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    Base.metadata.create_all(bind=engine)
-    yield
-
-
-app = FastAPI(title="Cheffy API", lifespan=lifespan)
+# Alembic owns the schema: run `alembic upgrade head` before starting.
+app = FastAPI(title="Cheffy API")
 # Comma-separated browser origins, e.g. the Vercel production URL. Defaults to the Vite dev server.
 allowed_origins = [
     origin.strip()

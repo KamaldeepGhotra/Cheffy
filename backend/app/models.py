@@ -1,5 +1,6 @@
-from sqlalchemy import Column, Integer, String, Date, DateTime, Float, ForeignKey
+from sqlalchemy import Boolean, Column, Integer, String, Date, DateTime, Float, ForeignKey, JSON
 from sqlalchemy.orm import relationship
+from sqlalchemy.sql import false
 from datetime import datetime, timezone
 from app.db import Base
 
@@ -40,18 +41,38 @@ class Recipe(Base):
     fat = Column(Float, nullable=True)
     carbs = Column(Float, nullable=True)
     source = Column(String, default="ai_generated")
+    # The kitchen that added it. Null means it came with the library and everyone sees it.
+    household_id = Column(String, nullable=True, index=True)
+    source_name = Column(String, nullable=True)
+    source_url = Column(String, nullable=True)
+    kind = Column(String, nullable=False, default="meal", server_default="meal")
+    minutes = Column(Integer, nullable=True)
+    servings_estimated = Column(Boolean, nullable=False, default=False, server_default=false())
+    # Dropped from a newer library file, but kept because a meal plan may point at it.
+    hidden = Column(Boolean, nullable=False, default=False, server_default=false())
+    copied_from_id = Column(Integer, ForeignKey("recipes.id", name="fk_recipes_copied_from_id"), nullable=True)
+    # Identifies a library recipe across versions of the file, so loading twice changes nothing.
+    library_key = Column(String, nullable=True, unique=True, index=True)
 
-    ingredients = relationship("RecipeIngredient", back_populates="recipe", cascade="all, delete-orphan")
+    ingredients = relationship(
+        "RecipeIngredient",
+        back_populates="recipe",
+        cascade="all, delete-orphan",
+        order_by="RecipeIngredient.position, RecipeIngredient.id",
+    )
 
 
 class RecipeIngredient(Base):
     __tablename__ = "recipe_ingredients"
 
     id = Column(Integer, primary_key=True, index=True)
-    recipe_id = Column(Integer, ForeignKey("recipes.id"), nullable=False)
+    recipe_id = Column(Integer, ForeignKey("recipes.id"), nullable=False, index=True)
     ingredient_id = Column(Integer, ForeignKey("ingredients.id"), nullable=False)
-    quantity = Column(Float, nullable=False)
-    unit = Column(String, nullable=False)
+    # Both null when the recipe gives no amount, like "parsley to serve".
+    quantity = Column(Float, nullable=True)
+    unit = Column(String, nullable=True)
+    raw_text = Column(String, nullable=False, default="", server_default="")
+    position = Column(Integer, nullable=False, default=0, server_default="0")
 
     recipe = relationship("Recipe", back_populates="ingredients")
     ingredient = relationship("Ingredient")
@@ -67,5 +88,8 @@ class MealPlanEntry(Base):
     recipe_id = Column(Integer, ForeignKey("recipes.id"), nullable=False)
     servings = Column(Integer, nullable=False, default=1)
     assigned_to = Column(String, nullable=True)
+    cooked_at = Column(DateTime, nullable=True)
+    # What cooking took out of inventory, so undoing it can put exactly that back.
+    cooked_deductions = Column(JSON, nullable=True)
 
     recipe = relationship("Recipe")

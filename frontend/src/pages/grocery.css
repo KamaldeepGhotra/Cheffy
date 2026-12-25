@@ -40,3 +40,5 @@
 .grocery-name { font-weight: 500; }
 .grocery-for { font-size: var(--text-sm); }
 .grocery-qty { flex: none; white-space: nowrap; }
+.grocery-note { font-size: var(--text-sm); color: var(--warning); }
+.week-lock { min-width: 0; margin: 0; padding: 0; border: 0; }
