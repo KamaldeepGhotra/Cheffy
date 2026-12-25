@@ -15,3 +15,20 @@
 .suggestions li:last-child { border-bottom: 0; }
 .suggestions li:hover { background: var(--bg); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+
+.item-controls { display: inline-flex; align-items: center; }
+.amount {
+  min-height: var(--tap);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-muted);
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.amount:hover { color: var(--text); }
+.amount:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.amount-editor { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); padding: var(--space-1) 0; }
+.amount-editor input { width: 5.5rem; }

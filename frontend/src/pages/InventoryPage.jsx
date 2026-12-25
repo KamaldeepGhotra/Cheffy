@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { addInventoryItem, deleteInventoryItem, listInventory, searchIngredients } from '../api.js'
+import { addInventoryItem, deleteInventoryItem, listInventory, searchIngredients, updateInventoryItem } from '../api.js'
 import { parseInventoryInput, parseInventoryItems } from '../parseInventoryInput.js'
+import { UNITS } from '../units.js'
 import './inventory.css'
 
 const HOUSEHOLD_ID = 'roommates'
@@ -30,6 +31,34 @@ function formatItem({ quantity, unit, name }) {
   return unit === 'each' ? `${qty} ${name}` : `${qty} ${unit} ${name}`
 }
 
+function AmountEditor({ item, busy, onSave, onCancel }) {
+  const [quantity, setQuantity] = useState(String(formatQuantity(item.quantity)))
+  const [unit, setUnit] = useState(item.unit)
+  // Recipes and older rows can hold units outside the list, like "pinch".
+  const units = UNITS.includes(item.unit) ? UNITS : [item.unit, ...UNITS]
+
+  function submit(e) {
+    e.preventDefault()
+    // Only what changed: the box shows a rounded amount, and saving that back would alter the stock.
+    const fields = {}
+    if (quantity !== String(formatQuantity(item.quantity))) fields.quantity = Number(quantity)
+    if (unit !== item.unit) fields.unit = unit
+    if (Object.keys(fields).length === 0) onCancel()
+    else onSave(fields)
+  }
+
+  return (
+    <form className="amount-editor" onSubmit={submit}>
+      <input type="number" min="0" step="any" inputMode="decimal" autoFocus value={quantity} onChange={(e) => setQuantity(e.target.value)} disabled={busy} aria-label={`Amount of ${item.ingredient_name}`} />
+      <select value={unit} onChange={(e) => setUnit(e.target.value)} disabled={busy} aria-label={`Unit for ${item.ingredient_name}`}>
+        {units.map((u) => <option key={u} value={u}>{u}</option>)}
+      </select>
+      <button type="submit" className="btn btn-primary" disabled={busy || !(Number(quantity) > 0)}>{busy ? 'Saving…' : 'Save'}</button>
+      <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={busy}>Cancel</button>
+    </form>
+  )
+}
+
 export default function InventoryPage() {
   const [items, setItems] = useState(null)
   const [loadError, setLoadError] = useState(null)
@@ -38,6 +67,8 @@ export default function InventoryPage() {
   const [recents, setRecents] = useState(loadRecents)
   const [adding, setAdding] = useState(false)
   const [actionError, setActionError] = useState(null)
+  const [editingId, setEditingId] = useState(null)
+  const [saving, setSaving] = useState(false)
 
   const parsed = parseInventoryItems(text)
   const canAdd = parsed.items.length > 0 && parsed.invalid.length === 0 && !adding
@@ -128,6 +159,21 @@ export default function InventoryPage() {
     setSuggestions([])
   }
 
+  async function saveAmount(itemId, fields) {
+    setActionError(null)
+    setSaving(true)
+    try {
+      await updateInventoryItem(itemId, fields)
+      setEditingId(null)
+      // Reload rather than patch the row: it may have merged into another one.
+      await refresh()
+    } catch (err) {
+      setActionError(err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function remove(itemId) {
     setActionError(null)
     try {
@@ -208,8 +254,17 @@ export default function InventoryPage() {
         <ul>
           {items.map((item) => (
             <li key={item.id} className="row">
-              <span>{item.ingredient_name} <span className="muted">{formatQuantity(item.quantity)} {item.unit}</span></span>
-              <button type="button" className="btn btn-ghost" onClick={() => remove(item.id)} aria-label={`Remove ${item.ingredient_name}`}>×</button>
+              <span>{item.ingredient_name}</span>
+              {editingId === item.id ? (
+                <AmountEditor item={item} busy={saving} onSave={(fields) => saveAmount(item.id, fields)} onCancel={() => setEditingId(null)} />
+              ) : (
+                <span className="item-controls">
+                  <button type="button" className="amount" onClick={() => setEditingId(item.id)} aria-label={`Change amount of ${item.ingredient_name}, now ${formatQuantity(item.quantity)} ${item.unit}`}>
+                    {formatQuantity(item.quantity)} {item.unit}
+                  </button>
+                  <button type="button" className="btn btn-ghost" onClick={() => remove(item.id)} aria-label={`Remove ${item.ingredient_name}`}>×</button>
+                </span>
+              )}
             </li>
           ))}
         </ul>
