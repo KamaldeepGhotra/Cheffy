@@ -11,7 +11,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
+from app.kitchens import create_household
 from app.library import index
+from app.models import Profile
 from app import auth
 from app.db import Base, get_db
 from app.main import app
@@ -78,3 +80,11 @@ def client_for(db_session):
 
     yield make
     app.dependency_overrides.clear()
+
+
+def make_kitchen(db, *user_ids, name="Kitchen"):
+    """A kitchen whose members are already signed up under these ids."""
+    household = create_household(db, name)
+    db.add_all(Profile(id=user_id, display_name=user_id.title(), household_id=household.id) for user_id in user_ids)
+    db.commit()
+    return household

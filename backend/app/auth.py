@@ -5,6 +5,12 @@ import jwt
 from dotenv import load_dotenv
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.db import get_db
+from app.kitchens import create_household, kitchen_name
+from app.models import Household, Profile
 
 load_dotenv()
 
@@ -51,3 +57,34 @@ def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(bear
         email=claims.get("email") or None,
         is_anonymous=claims.get("is_anonymous") is True,
     )
+
+
+def display_name(user: User) -> str:
+    # The name comes from metadata people can edit, so it may be missing, huge or not text.
+    name = user.name if isinstance(user.name, str) else ""
+    name = " ".join(name.split()) or (user.email or "").partition("@")[0] or "Cook"
+    return name[:50].strip()
+
+
+def current_profile(user: User = Depends(current_user), db: Session = Depends(get_db)) -> Profile:
+    """The caller's profile, created with its own kitchen the first time they come."""
+    profile = db.get(Profile, user.id)
+    if profile:
+        return profile
+    name = display_name(user)
+    try:
+        household = create_household(db, kitchen_name(name))
+        profile = Profile(id=user.id, display_name=name, household_id=household.id)
+        db.add(profile)
+        db.commit()
+    except IntegrityError:
+        # The app's first requests arrive together, and another one got here first.
+        db.rollback()
+        profile = db.get(Profile, user.id)
+        if profile is None:
+            raise
+    return profile
+
+
+def current_household(profile: Profile = Depends(current_profile), db: Session = Depends(get_db)) -> Household:
+    return db.get(Household, profile.household_id)

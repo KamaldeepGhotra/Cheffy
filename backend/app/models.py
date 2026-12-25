@@ -7,6 +7,26 @@ from app.db import Base
 DEFAULT_RECIPE_SERVINGS = 4
 
 
+class Household(Base):
+    __tablename__ = "households"
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String, nullable=False)
+    invite_code = Column(String(6), unique=True, nullable=False)
+    is_demo = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
+class Profile(Base):
+    __tablename__ = "profiles"
+
+    # The person's id at Supabase. Not a foreign key: their users table isn't in our schema.
+    id = Column(String(36), primary_key=True)
+    display_name = Column(String, nullable=False)
+    household_id = Column(Integer, ForeignKey("households.id"), nullable=False, index=True)
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
 class Ingredient(Base):
     __tablename__ = "ingredients"
 

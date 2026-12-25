@@ -228,3 +228,35 @@ class MealPlanEntryUpdate(BaseModel):
         if not self.model_fields_set:
             raise ValueError("Send at least one of day, servings or assigned_to")
         return self
+
+
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
+
+
+class MeUpdate(BaseModel):
+    display_name: Name
+
+
+class HouseholdUpdate(BaseModel):
+    name: Name
+
+
+class MemberOut(BaseModel):
+    id: str
+    display_name: str
+
+
+class KitchenOut(BaseModel):
+    id: int
+    name: str
+    invite_code: str | None  # null for a demo kitchen
+    members: list[MemberOut]
+    # Whether joining another kitchen has to ask about bringing things.
+    has_items: bool
+
+
+class MeOut(BaseModel):
+    id: str
+    display_name: str
+    is_demo: bool
+    kitchen: KitchenOut
