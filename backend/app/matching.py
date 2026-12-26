@@ -51,14 +51,26 @@ def _singularize(word: str) -> str:
     return word
 
 
+_BRACKETS = re.compile(r"\([^()]*\)")
+
+
+def _only_describes(words: list[str]) -> bool:
+    return all(word in _STOPLIST or word in QUALIFIERS for word in words)
+
+
 # The flakes, not a pepper that was crushed.
 _PEPPER_FLAKES = re.compile(r"\bcrushed red peppers?\b(?! ?(?:flake|corn))")
 
 
 def normalize_ingredient_name(raw: str) -> str:
+    text = _PEPPER_FLAKES.sub("red pepper flakes", raw.lower())
+    segments = [segment.split() for segment in _CUT_AT.split(text) if segment.strip()]
     # First non-blank segment, so a leading "(" or "," does not empty the name.
-    segments = _CUT_AT.split(_PEPPER_FLAKES.sub("red pepper flakes", raw.lower()))
-    words = next((segment.split() for segment in segments if segment.strip()), [])
+    words = segments[0] if segments else []
+    if _only_describes(words):
+        # "Boneless, skinless chicken breasts": the food comes after the comma or the brackets.
+        segments = [segment.split() for segment in _CUT_AT.split(_BRACKETS.sub(" ", text))]
+        words = next((segment for segment in segments if segment and not _only_describes(segment)), words)
     # A name made only of stoplist words ("large") is kept rather than emptied.
     kept = [word for word in words if word not in _STOPLIST] or words
     if kept:

@@ -51,6 +51,14 @@ def test_reads_a_public_domain_recipe(recipes):
     ("½ large bunch each of dill, oregano, thyme, and parsley", "dill", 0.5, "bunch"),
     ("1/2-3/4 cup sugar", "sugar", 0.5, "cup"),
     ("2 tbsp butter or margarine", "butter", 2, "tbsp"),
+    ("1 pound boneless, skinless chicken breasts, cut in three pieces", "chicken breast", 1, "lb"),
+    ("8 bone-in, skin-on chicken thighs", "chicken thigh", 8, "each"),
+    ("3 lbs (1350 g), chicken parts with skin removed", "chicken piece", 1350, "g"),
+    ("40 g (4 Tbsp) plain (all-purpose) flour", "flour", 40, "g"),
+    ("1 tbsp crushed red pepper", "red pepper flake", 1, "tbsp"),
+    ("1 plate (500 g) cooked rice", "rice", 500, "g"),
+    ("1 side (1.5–2 lb) of sockeye salmon", "sockeye salmon", 1.5, "lb"),
+    ("¼ cup nước mắm", "fish sauce", 0.25, "cup"),
 ])
 def test_parse_line(text, name, quantity, unit):
     line = parse_line(text)

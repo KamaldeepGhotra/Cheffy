@@ -35,6 +35,8 @@ _CONVERT = {
     "centiliter": ("ml", 10), "milligram": ("g", 0.001),
     "tin": ("can", 1), "sachet": ("pack", 1), "packet": ("pack", 1), "pkg": ("pack", 1),
 }
+# "1 side (2 lb) of salmon": what holds or measures the food, read as another name for it.
+_HOLDERS = {"side", "plate", "kati", "ea"}
 _SIZES = re.compile(r"\b(?:extra|large|medium|small|big|generous|heaping|heaped|level|scant|good|whole|thick|thin)\b[- ]?", re.I)
 _NO_AMOUNT = re.compile(r"to taste|optional|garnish|serv(?:e|ing)|as (?:needed|desired|required)|for \w+ing\b|topping", re.I)
 _MINCED = re.compile(r"\b(?:minced|ground) (beef|pork|lamb|chicken|turkey|veal)\b|\b(beef|pork|lamb) mince\b", re.I)
@@ -66,10 +68,12 @@ def parse_line(text: str) -> Line:
     readable = re.sub(r"(\d) ?qts?\b", r"\1 quarts", readable)
     readable = re.sub(r"(\d+(?:\.\d+)?)\s*dl\b", lambda m: f"{float(m.group(1)) * 100:g} ml", readable, flags=re.I)
     readable = re.sub(r"(?<![\d/.])(\d+)-(\d+/\d+)", r"\1 \2", readable)  # "2-1/2" is two and a half
+    readable = re.sub(r"\), (?!or\b)(?=[a-z])", ") ", readable, count=1)  # "3 lbs (1350 g), chicken parts"
     parsed = parse_ingredient(readable)
-    if not parsed.name:
+    names = [name.text for name in parsed.name if name.text.lower().rstrip("s.") not in _HOLDERS]
+    if not names:
         return Line(text, "")
-    name = parsed.name[0].text
+    name = names[0]
     minced = _MINCED.search(text)
     if minced and canonical(name) == (minced.group(1) or minced.group(2)).lower():
         name = f"ground {name}"
