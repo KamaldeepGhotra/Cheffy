@@ -200,7 +200,7 @@ export default function InventoryPage({ me }) {
           {suggestions.map((s) => (
             <li key={s.id} onClick={() => pickSuggestion(s.name)}>
               <span>{s.name}</span>
-              <span className="muted">already in list</span>
+              {items?.some((item) => item.ingredient_id === s.id) && <span className="muted">on hand</span>}
             </li>
           ))}
         </ul>
