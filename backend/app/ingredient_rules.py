@@ -9,13 +9,18 @@ Every name is in the form matching.canonical() produces.
 QUALIFIERS = frozenset(
     "fresh freshly organic boneless skinless kosher unsalted salted free-range extra virgin extra-virgin lean "
     "good quality finely coarsely roughly thinly thick thin low-sodium reduced-sodium unsweetened plain "
-    "granulated all-purpose all purpose ripe uncooked leftover optional additional more bone-in cut thick-cut thin-sliced some".split()
+    "granulated all-purpose all purpose ripe uncooked leftover optional additional more bone-in cut thick-cut thin-sliced some "
+    "very several average average-size average-sized mid-sized fair-sized smallish cleaned snipped torn loosely-packed packed "
+    "room-temperature best-quality high-quality pure homemade regular mild sharp extra-sharp mature stale toasted fine "
+    "low-fat full-fat reduced-fat fat-free nonfat salt-free lightly-salted half-salted".split()
 )
 
 SPELLINGS = {
     "chilli": "chili", "chilly": "chili", "chile": "chili", "chillies": "chili", "yoghurt": "yogurt", "tinned": "canned",
     "prawn": "shrimp", "aubergine": "eggplant", "courgette": "zucchini", "capsicum": "bell pepper",
     "scallion": "green onion", "mayo": "mayonnaise", "parmigiano": "parmesan", "parmigiano-reggiano": "parmesan",
+    "parmiggiano-reggiano": "parmesan", "fettuccini": "fettuccine", "fettucine": "fettuccine", "fettucini": "fettuccine",
+    "linguini": "linguine", "tumeric": "turmeric", "jalapeno": "jalapeño", "shitake": "shiitake",
 }
 
 ALIASES = {
@@ -38,7 +43,11 @@ ALIASES = {
     "large egg": "egg", "whole egg": "egg", "chicken egg": "egg", "soya sauce": "soy sauce", "soy": "soy sauce",
     "chicken stock": "chicken broth", "beef stock": "beef broth", "vegetable stock": "vegetable broth",
     "canned chickpea": "chickpea", "streaky bacon": "bacon", "bacon strip": "bacon", "bacon slice": "bacon",
-    "parmesan reggiano": "parmesan", "stick butter": "butter", "salmon fillet": "salmon", "celery stalk": "celery",
+    "parmesan reggiano": "parmesan", "stick butter": "butter", "soft butter": "butter", "sweet butter": "butter",
+    "sweet cream butter": "butter", "room temp butter": "butter", "powdered garlic": "garlic powder",
+    "powdered ginger": "ginger powder", "creamy peanut butter": "peanut butter", "smooth peanut butter": "peanut butter",
+    "pasta noodle": "pasta", "elbow pasta": "elbow macaroni", "bow tie pasta": "farfalle", "bow-tie pasta": "farfalle",
+    "flat parsley": "parsley", "flat-leaved parsley": "parsley", "curly parsley": "parsley", "salmon fillet": "salmon", "celery stalk": "celery",
     "celery rib": "celery",
     "apple cider vinegar": "cider vinegar", "rice wine vinegar": "rice vinegar", "breadcrumb": "bread crumb",
     "vanilla": "vanilla extract", "vanilla essence": "vanilla extract", "cayenne": "cayenne pepper",
@@ -94,7 +103,7 @@ FAMILIES = {
     ],
     "pasta": [
         "spaghetti", "penne", "macaroni", "elbow macaroni", "fusilli", "linguine", "fettuccine", "rigatoni",
-        "farfalle", "tagliatelle", "penne pasta", "spaghetti pasta", "dry pasta", "dried pasta", "macaroni pasta",
+        "farfalle", "tagliatelle", "ziti", "rotini", "bucatini", "pappardelle", "angel hair", "capellini", "dry pasta", "dried pasta",
     ],
     "cheese": ["cheddar", "mozzarella", "monterey jack", "swiss cheese", "american cheese", "gouda", "provolone"],
     "milk": ["whole milk", "skim milk", "skimmed milk", "semi-skimmed milk", "low-fat milk", "2% milk", "cow milk"],

@@ -51,9 +51,13 @@ def _singularize(word: str) -> str:
     return word
 
 
+# The flakes, not a pepper that was crushed.
+_PEPPER_FLAKES = re.compile(r"\bcrushed red peppers?\b(?! ?(?:flake|corn))")
+
+
 def normalize_ingredient_name(raw: str) -> str:
     # First non-blank segment, so a leading "(" or "," does not empty the name.
-    segments = _CUT_AT.split(raw.lower())
+    segments = _CUT_AT.split(_PEPPER_FLAKES.sub("red pepper flakes", raw.lower()))
     words = next((segment.split() for segment in segments if segment.strip()), [])
     # A name made only of stoplist words ("large") is kept rather than emptied.
     kept = [word for word in words if word not in _STOPLIST] or words
@@ -67,6 +71,15 @@ _TEMPERATURE = re.compile(r"\b(?:hot|warm|lukewarm|boiling|ice|iced|ice-cold|tap
 
 _HYPHENATED_PREP = re.compile(r"\b(?:freshly|finely|coarsely|roughly|thinly|store|hard|soft)-[a-z]+ ")
 
+# Amounts and remarks that were read as part of the name: "a little butter", "pasta of your choice".
+_MEASURE = (
+    "tblsp|tbsp|tsp|table ?spoon|teaspoon|soupspoon|spoon|spoonful|squeeze|squirt|dab|pat|sliver|slug|thumb|twig|sprig|"
+    "strand|stalk|bowl|amount|part"
+)
+_LEADING = re.compile(rf"^(?:(?:and|any kind of|a little|a|an|the|of|as much|(?:{_MEASURE})s?(?: of)?) )+(?=[a-z])")
+_TRAILING = re.compile(r" of (?:your |personal )*choice$| with(?:out)? (?:\w+ )?(?:leaf|leaves|skin|stems?|tails?|tops?)$|[.~]+$")
+_PART = re.compile(rf"\b(broccoli|cauliflower) floret$|\b({'|'.join(sorted(DRIED_HERBS))}) (?:leaf|sprig|stalk)$")
+
 _FAMILY_OF = {kind: general for general, kinds in FAMILIES.items() for kind in kinds}
 
 
@@ -75,16 +88,19 @@ def canonical(name: str) -> str:
     """The name two ingredients share when they are the same thing to a cook."""
     # "Minced" is normally prep, but minced beef is a different product from beef.
     text = _MINCED_MEAT.sub(r"ground \1", name.lower())
+    text = _TRAILING.sub("", _LEADING.sub("", text.strip()))
     text = _TEMPERATURE.sub("", text)
     text = _HYPHENATED_PREP.sub("", text)
     words = normalize_ingredient_name(text).split()
     words = [word for word in words if word not in QUALIFIERS] or words
     words = " ".join(SPELLINGS.get(word, word) for word in words).split()
-    if len(words) > 1 and words[-1] == "cheese" and words[-2] in NAMED_CHEESES:
+    if len(words) > 1 and words[-1] == "cheese" and (words[-2] in NAMED_CHEESES or words[-2] == "reggiano"):
         words.pop()
+    if words and words[0] in FAMILIES["pasta"] and words[1:] in (["pasta"], ["noodle"], ["egg", "noodle"]):
+        words = words[:1]
     if len(words) == 2 and words[1] == "powder" and words[0] in SPICES:
         words = ["ground", words[0]]
-    key = " ".join(words)
+    key = _PART.sub(lambda match: match[1] or match[2], " ".join(words))
     return ALIASES.get(key, key)
 
 

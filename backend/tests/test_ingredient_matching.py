@@ -82,3 +82,43 @@ def test_related_names_another_cut():
 def test_canonical_survives_odd_input():
     assert canonical("") == ""
     assert canonical("fresh") == "fresh"
+
+
+@pytest.mark.parametrize(("written", "name"), [
+    ("a little butter", "butter"),
+    ("tblsp butter", "butter"),
+    ("soft butter", "butter"),
+    ("spoons of lemon juice", "lemon juice"),
+    ("squeeze of lemon juice", "lemon juice"),
+    ("stalk of celery", "celery"),
+    ("and chicken breast", "chicken breast"),
+    ("chicken broth.", "chicken broth"),
+    ("any kind of chicken", "chicken"),
+    ("cheese of your choice", "cheese"),
+    ("pasta noodles of choice", "pasta"),
+    ("fettuccini pasta", "fettuccine"),
+    ("fettuccine egg noodles", "fettuccine"),
+    ("farfalle pasta", "farfalle"),
+    ("parmesan reggiano cheese", "parmesan"),
+    ("parmiggiano-reggiano cheese", "parmesan"),
+    ("broccoli florets", "broccoli"),
+    ("cauliflower florets", "cauliflower"),
+    ("celery with leaves", "celery"),
+    ("thyme leaves", "thyme"),
+    ("dried oregano leaves", "dried oregano"),
+    ("extra-sharp cheddar", "cheddar"),
+    ("very ripe bananas", "banana"),
+    ("crushed red pepper", "red pepper flake"),
+    ("dried crushed red pepper flakes", "dried red pepper flake"),
+    ("powdered garlic", "garlic powder"),
+])
+def test_one_name_for_each_way_of_writing_it(written, name):
+    assert canonical(written) == name
+
+
+@pytest.mark.parametrize("name", [
+    "bay leaf", "egg noodle", "rice noodle", "soft tofu", "cream of tartar", "leg of lamb", "whole milk", "lettuce leaf",
+    "red pepper flake", "red bell pepper", "goat cheese", "clove", "light cream", "roasted red bell pepper", "part-skim ricotta",
+])
+def test_names_that_stay_as_they_are(name):
+    assert canonical(name) == name
