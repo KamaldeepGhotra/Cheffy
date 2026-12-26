@@ -35,8 +35,8 @@ def test_demo_kitchen_has_something_on_every_page(client_for, db_session, librar
     assert len(planned) == len(demo.MEALS) == 4
     assert None in [meal["day"] for meal in planned]
     home = client.get("/recipes/home").json()
-    assert len(home["cook_now"]) >= 3
-    assert len(home["small_shop"]) >= 5
+    assert home["ready"]["total"] >= 3
+    assert home["near"]["total"] >= 5
     groceries = client.get("/grocery-list", params={"week_start": this_week()}).json()
     assert groceries["need"] and groceries["have"]
     assert client.post(f"/meal-plan/{planned[-1]['id']}/cook").status_code == 200

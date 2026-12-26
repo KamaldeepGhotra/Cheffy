@@ -4,10 +4,12 @@ The shared library is kept in memory in the few fields that needs, and read once
 changes when a new version is deployed. A kitchen's own recipes are read on every request.
 """
 
+import json
 import random
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
+from pathlib import Path
 
 from sqlalchemy.orm import Session
 
@@ -16,8 +18,14 @@ from app.models import Ingredient, InventoryItem, Recipe, RecipeIngredient
 
 HIGH_PROTEIN = 25  # grams a serving, at least
 LOWER_CALORIE = 500  # a serving, at most
-SMALL_SHOP = 3  # ingredients missing, at most
-SECTION_SIZE = 24
+NEARLY = 60  # percent of a recipe's ingredients on hand, at least
+
+# Library recipes for nearly the same dish, by key. Checked by hand: see tools/library/README.md.
+_DISH_OF = {
+    key: keys[0]
+    for keys in json.loads(Path(__file__).with_name("similar.json").read_text(encoding="utf-8"))
+    for key in keys
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +43,12 @@ class Entry:
     needed: tuple[tuple[str, str], ...]  # (canonical, shown) names, without staples
     title_words: tuple[str, ...]
     words: tuple[str, ...]  # title and ingredients
+    dish: str | None  # the same for recipes that are nearly the same dish
+
+
+def percent(needed: int, missing: int) -> int:
+    """How much of a recipe is on hand. Amounts don't count, and 100 always means everything."""
+    return 100 * (needed - missing) // needed if needed else 100
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,10 +56,23 @@ class Match:
     entry: Entry
     missing: tuple[str, ...]
     uses: int  # how many things from the kitchen it uses
+    similar: list["Match"] = field(default_factory=list, compare=False)
+
+    @property
+    def needed(self) -> int:
+        return len(self.entry.needed)
+
+    @property
+    def percent(self) -> int:
+        return percent(self.needed, len(self.missing))
 
     @property
     def order(self):
-        return len(self.missing), -self.uses, self.entry.name
+        return -self.percent, -self.uses, self.entry.name
+
+    @property
+    def group(self) -> str:
+        return "ready" if self.percent == 100 else "near" if self.percent >= NEARLY else "more"
 
 
 @dataclass(frozen=True)
@@ -107,13 +134,13 @@ def _read(db: Session, *conditions) -> list[Entry]:
     for recipe_id, name in rows:
         ingredients.setdefault(recipe_id, []).append(name)
     entries = []
-    for row in db.query(*_COLUMNS).filter(*conditions):
-        names = ingredients.get(row.id, [])
-        title_words = _words(row.name)
+    for *row, key in db.query(*_COLUMNS, Recipe.library_key).filter(*conditions):
+        names = ingredients.get(row[0], [])
+        title_words = _words(row[1])
         words = dict.fromkeys(title_words)
         for name in names:
             words.update(dict.fromkeys(_words(name)))
-        entries.append(Entry(*row, needed(names), title_words, tuple(words)))
+        entries.append(Entry(*row, needed(names), title_words, tuple(words), _DISH_OF.get(key)))
     return entries
 
 
@@ -135,10 +162,26 @@ def read_recipes(db: Session, household_id: int) -> list[Entry]:
     return own + [entry for entry in _library if entry.id not in replaced]
 
 
+def _fold(matches: list[Match]) -> list[Match]:
+    """Put recipes for nearly the same dish under the first of them."""
+    first: dict[str, Match] = {}
+    kept = []
+    for match in matches:
+        dish = match.entry.dish
+        if dish in first:
+            first[dish].similar.append(match)
+            continue
+        if dish:
+            first[dish] = match
+        kept.append(match)
+    return kept
+
+
 @dataclass(frozen=True)
 class Home:
-    cook_now: list[Match]
-    small_shop: list[Match]
+    ready: list[Match]
+    near: list[Match]
+    more: list[Match]
     starter: list[Match]
     mine: list[Match]
 
@@ -152,12 +195,11 @@ def home(db: Session, household_id: int) -> Home:
         # A different handful each day, of recipes that say how long they take.
         choices = [m for m in meals if m.entry.minutes and not m.entry.household_id]
         starter = random.Random(date.today().toordinal()).sample(choices, min(len(choices), 12))
-        return Home([], [], starter, mine)
+        return Home([], [], [], starter, mine)
 
-    useful = sorted((m for m in meals if m.uses), key=lambda m: m.order)
-    cook_now = [m for m in useful if not m.missing]
-    small_shop = [m for m in useful if 1 <= len(m.missing) <= SMALL_SHOP]
-    return Home(cook_now[:SECTION_SIZE], small_shop[:SECTION_SIZE], [], mine)
+    meals.sort(key=lambda m: m.order)
+    groups = {name: _fold([m for m in meals if m.group == name]) for name in ("ready", "near", "more")}
+    return Home(**groups, starter=[], mine=mine)
 
 
 _CONNECTORS = frozenset("and or with the a an in of for".split())
@@ -175,6 +217,7 @@ def search(
     max_minutes: int | None = None,
     nutrition: tuple[str, ...] = (),
     kind: str | None = None,
+    group: str | None = None,
 ) -> list[Match]:
     kitchen = read_kitchen(db, household_id)
     wanted = [[word for word in _words(text) if word not in _CONNECTORS] for text in dict.fromkeys((q, canonical(q)))]
@@ -193,6 +236,8 @@ def search(
         in_title = any(_contains(entry.title_words, words) for words in wanted)
         if wanted and not in_title and not any(_contains(entry.words, words) for words in wanted):
             continue
-        found.append((not in_title, kitchen.match(entry)))
+        match = kitchen.match(entry)
+        if group in (None, match.group):
+            found.append((not in_title, match))
     found.sort(key=lambda pair: (pair[0], *pair[1].order))
-    return [match for _, match in found]
+    return _fold([match for _, match in found])

@@ -72,6 +72,20 @@ def allocate(
     return allocations
 
 
+def have_only(rows: list[InventoryItem], need: Need) -> float | None:
+    """How much of a need is on hand, in its unit, or None if that is enough or can't be compared."""
+    if need.quantity is None:
+        return None
+    key = canonical(need.name)
+    rows = [row for row in rows if key in covers(canonical(row.ingredient.name))]
+    kind, wanted = to_base(need.quantity, need.unit)
+    amounts = [to_base(row.quantity, row.unit) for row in rows]
+    if not amounts or any(row_kind != kind for row_kind, _ in amounts):
+        return None
+    total = sum(amount for _, amount in amounts)
+    return None if total >= wanted - _margin(need) else round(from_base(total, need.unit), 6)
+
+
 def _margin(need: Need) -> float:
     """Too little to matter, in base units."""
     return to_base(need.quantity, need.unit)[1] * (1 - ENOUGH) + EMPTY

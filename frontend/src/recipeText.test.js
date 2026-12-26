@@ -1,11 +1,26 @@
 import { describe, expect, it } from 'vitest'
-import { cardMeta, missingText, nutritionText, stepTexts } from './recipeText.js'
+import { cardMeta, matchText, missingText, nutritionText, shortText, stepTexts } from './recipeText.js'
 
 describe('missingText', () => {
   it('names up to three things', () => {
     expect(missingText([])).toBe('You have everything')
-    expect(missingText(['leek'])).toBe('Missing: leek')
-    expect(missingText(['a', 'b', 'c', 'd', 'e'])).toBe('Missing: a, b, c +2 more')
+    expect(missingText(['leek'])).toBe('Missing leek')
+    expect(missingText(['a', 'b', 'c', 'd', 'e'])).toBe('Missing a, b, c +2 more')
+  })
+})
+
+describe('matchText', () => {
+  it('counts what is on hand, so the percentage can be checked', () => {
+    expect(matchText({ needed: 6, missing: ['butter'] })).toBe('You have 5 of 6. Missing butter')
+    expect(matchText({ needed: 6, missing: [] })).toBe('You have everything')
+  })
+})
+
+describe('shortText', () => {
+  it('says so only when there is too little', () => {
+    expect(shortText({ quantity: 2, unit: 'lb', have_only: 1 })).toBe('Needs 2 lb, you have 1 lb')
+    expect(shortText({ quantity: 6, unit: 'each', have_only: 1.3333 })).toBe('Needs 6, you have 1.33')
+    expect(shortText({ quantity: 2, unit: 'lb', have_only: null })).toBeNull()
   })
 })
 

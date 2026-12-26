@@ -140,15 +140,16 @@ export async function uncookMealPlanEntry(entryId) {
 }
 
 // Filters left out are off. Recipes that don't state a value never match a filter on it.
-export async function searchRecipes({ q, maxMinutes, nutrition = [], kind, page = 1 }) {
+export async function searchRecipes({ q, maxMinutes, nutrition = [], kind, group, page = 1 }) {
   const params = new URLSearchParams({ q, page })
   if (maxMinutes) params.set('max_minutes', maxMinutes)
   if (kind) params.set('kind', kind)
+  if (group) params.set('group', group)
   for (const value of nutrition) params.append('nutrition', value)
   return request(`/recipes?${params}`)
 }
 
-// The sections of the Recipes tab, ranked by what is in the kitchen.
+// The start of each group on the Recipes tab. `searchRecipes` with `group` has the rest.
 export async function getRecipeHome() {
   return request('/recipes/home')
 }

@@ -2,14 +2,14 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.auth import User, current_household, current_user, locked_household
 from app.db import get_db
 from app.library import index
 from app.limits import spend
 from app.matching import canonical, is_staple, normalize_ingredient_name, related, resolve_or_create_ingredient
-from app.models import Household, MealPlanEntry, Recipe, RecipeIngredient
+from app.models import Household, InventoryItem, MealPlanEntry, Recipe, RecipeIngredient
 from app.recipe_import import draft_line, read_line, read_recipe
 from app.safe_fetch import FetchError, fetch_page
 from app.schemas import (
@@ -23,6 +23,7 @@ from app.schemas import (
     RecipeResults,
     RecipeSave,
 )
+from app.stock import Need, have_only
 
 router = APIRouter(prefix="/recipes", tags=["recipes"])
 
@@ -49,15 +50,20 @@ def _card(match: index.Match) -> RecipeCard:
         calories=entry.calories,
         protein=entry.protein,
         missing=list(match.missing),
-        uses=match.uses,
+        needed=match.needed,
+        percent=match.percent,
         mine=entry.household_id is not None,
+        similar=[_card(other) for other in match.similar],
     )
 
 
 def _details(db: Session, recipe: Recipe, household_id: int) -> RecipeOut:
     kitchen = index.read_kitchen(db, household_id)
     names = [ri.ingredient.name for ri in recipe.ingredients]
-    missing = [name for key, name in index.needed(names) if key not in kitchen.on_hand]
+    needed = index.needed(names)
+    missing = [name for key, name in needed if key not in kitchen.on_hand]
+    rows = (
+        db.query(InventoryItem).options(joinedload(InventoryItem.ingredient)).filter_by(household_id=household_id).all())
     ingredients = []
     for ri, name in zip(recipe.ingredients, names):
         on_hand = canonical(name) in kitchen.on_hand
@@ -68,6 +74,7 @@ def _details(db: Session, recipe: Recipe, household_id: int) -> RecipeOut:
             unit=ri.unit,
             raw_text=ri.raw_text,
             status="have" if on_hand else "staple" if is_staple(name) else "missing",
+            have_only=have_only(rows, Need(name, ri.quantity, ri.unit)),
             related=[] if on_hand else related(list(kitchen.stock), name),
         ))
     return RecipeOut(
@@ -86,8 +93,15 @@ def _details(db: Session, recipe: Recipe, household_id: int) -> RecipeOut:
         steps=[step for step in recipe.instructions.split("\n") if step.strip()],
         ingredients=ingredients,
         missing=missing,
+        needed=len(needed),
+        percent=index.percent(len(needed), len(missing)),
         mine=recipe.household_id is not None,
     )
+
+
+def _page(found: list[index.Match], page: int = 1) -> RecipeResults:
+    start = (page - 1) * PAGE_SIZE
+    return RecipeResults(results=[_card(match) for match in found[start:start + PAGE_SIZE]], total=len(found))
 
 
 @router.get("", response_model=RecipeResults)
@@ -96,19 +110,22 @@ def search_recipes(
     max_minutes: int | None = Query(default=None, ge=1),
     nutrition: list[Literal["high_protein", "lower_calorie"]] = Query(default=[]),
     kind: RecipeKind | None = None,
+    group: Literal["ready", "near", "more"] | None = None,
     page: int = Query(default=1, ge=1),
     household: Household = Depends(current_household),
     db: Session = Depends(get_db),
 ):
-    found = index.search(db, household.id, q, max_minutes, tuple(nutrition), kind)
-    start = (page - 1) * PAGE_SIZE
-    return RecipeResults(results=[_card(match) for match in found[start:start + PAGE_SIZE]], total=len(found))
+    found = index.search(db, household.id, q, max_minutes, tuple(nutrition), kind, group)
+    return _page(found, page)
 
 
 @router.get("/home", response_model=RecipeHome)
 def recipe_home(household: Household = Depends(current_household), db: Session = Depends(get_db)):
     sections = index.home(db, household.id)
-    return RecipeHome(**{name: [_card(match) for match in matches] for name, matches in vars(sections).items()})
+    return RecipeHome(
+        **{name: _page(getattr(sections, name)) for name in ("ready", "near", "more")},
+        **{name: [_card(match) for match in getattr(sections, name)] for name in ("starter", "mine")},
+    )
 
 
 @router.get("/{recipe_id}", response_model=RecipeOut)

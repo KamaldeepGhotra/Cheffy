@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { deleteRecipe, getRecipe } from '../api.js'
-import { cardMeta, nutritionText, stepTexts } from '../recipeText.js'
+import Meter from './Meter.jsx'
+import { cardMeta, matchText, nutritionText, shortText, stepTexts } from '../recipeText.js'
 
 const LICENCE_URL = 'https://creativecommons.org/licenses/by-sa/4.0/'
 
@@ -14,6 +15,7 @@ function Ingredients({ title, items }) {
           <li key={index} className="row">
             <span>
               {item.raw_text}
+              {shortText(item) && <span className="related">{shortText(item)}</span>}
               {item.related.length > 0 && <span className="related">you have {item.related.join(', ')}</span>}
             </span>
           </li>
@@ -41,9 +43,11 @@ function Details({ recipe }) {
   return (
     <>
       <p className="recipe-meta">{cardMeta(recipe)}</p>
-      <Ingredients title="To cook this, buy" items={withStatus('missing')} />
-      {recipe.missing.length === 0 && <p className="muted">You have everything for this one.</p>}
-      <Ingredients title="Already in your kitchen" items={withStatus('have')} />
+      <p className="recipe-percent">{recipe.percent}% match</p>
+      <Meter percent={recipe.percent} />
+      <p className="muted">{matchText(recipe)}</p>
+      <Ingredients title="Missing" items={withStatus('missing')} />
+      <Ingredients title="You have" items={withStatus('have')} />
       <Ingredients title="Basics to check" items={withStatus('staple')} />
       <h4>How to make it</h4>
       <ol className="recipe-steps">

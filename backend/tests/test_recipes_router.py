@@ -1,7 +1,11 @@
+import gzip
+import json
 from datetime import date
 
 import pytest
 
+from app.library import index
+from app.library.load import DEFAULT
 from app.safe_fetch import FetchError
 from app.models import Ingredient, InventoryItem, MealPlanEntry, Recipe, RecipeIngredient
 from tests.conftest import HOME, OTHER
@@ -45,31 +49,68 @@ def names(cards):
     return [card["name"] for card in cards]
 
 
-def test_home_splits_by_what_is_missing(client, db_session):
-    stock(db_session, "chicken breast", "rice")
+def test_home_groups_by_how_much_is_on_hand(client, db_session):
+    stock(db_session, "chicken breast", "rice", "onion")
     add_recipe(db_session, "Chicken rice", ["chicken", "rice", "salt", "olive oil"])
-    add_recipe(db_session, "Chicken soup", ["chicken", "carrot", "celery", "leek"])
-    add_recipe(db_session, "Chicken feast", ["chicken", "carrot", "celery", "leek", "potato"])
+    add_recipe(db_session, "Chicken pilaf", ["chicken", "rice", "onion", "carrot", "celery"])
+    add_recipe(db_session, "Chicken soup", ["chicken", "onion", "carrot", "celery"])
     add_recipe(db_session, "Beef stew", ["beef"])
-    add_recipe(db_session, "Salted water", ["salt", "water"])
     add_recipe(db_session, "Rice pudding", ["rice"], kind="dessert")
 
     body = home(client)
 
-    assert names(body["cook_now"]) == ["Chicken rice"]
-    assert body["cook_now"][0]["missing"] == []
-    assert body["cook_now"][0]["uses"] == 2
-    assert names(body["small_shop"]) == ["Chicken soup"]
-    assert body["small_shop"][0]["missing"] == ["carrot", "celery", "leek"]
+    assert names(body["ready"]["results"]) == ["Chicken rice"]
+    card = body["ready"]["results"][0]
+    assert (card["missing"], card["needed"], card["percent"]) == ([], 2, 100)
+    assert names(body["near"]["results"]) == ["Chicken pilaf"]
+    assert body["near"]["results"][0]["percent"] == 60
+    # Nothing is out of reach: what matches badly is still there, best first.
+    assert names(body["more"]["results"]) == ["Chicken soup", "Beef stew"]
+    assert body["more"]["total"] == 2
     assert (body["starter"], body["mine"]) == ([], [])
 
 
-def test_home_puts_fewest_missing_then_most_used_first(client, db_session):
-    stock(db_session, "egg", "potato", "cheddar")
-    add_recipe(db_session, "Two missing", ["egg", "potato", "cheddar", "leek", "ham"])
-    add_recipe(db_session, "One missing, one used", ["egg", "leek"])
-    add_recipe(db_session, "One missing, two used", ["egg", "potato", "leek"])
-    assert names(home(client)["small_shop"]) == ["One missing, two used", "One missing, one used", "Two missing"]
+def test_best_match_first_then_the_one_that_uses_more(client, db_session):
+    stock(db_session, "egg", "potato", "cheddar", "onion")
+    add_recipe(db_session, "Small and ready", ["egg", "potato"])
+    add_recipe(db_session, "Big and ready", ["egg", "potato", "cheddar"])
+    add_recipe(db_session, "Two of three", ["egg", "potato", "leek"])
+    add_recipe(db_session, "Four of five", ["egg", "potato", "cheddar", "onion", "leek"])
+    body = home(client)
+    assert names(body["ready"]["results"]) == ["Big and ready", "Small and ready"]
+    assert names(body["near"]["results"]) == ["Four of five", "Two of three"]
+
+
+def test_groups_page_on_past_the_home_page(client, db_session):
+    stock(db_session, "rice")
+    for number in range(30):
+        add_recipe(db_session, f"Stew {number:02}", ["beef"])
+    assert (len(home(client)["more"]["results"]), home(client)["more"]["total"]) == (24, 30)
+    assert len(search(client, kind="meal", group="more", page=2)["results"]) == 6
+    assert search(client, kind="meal", group="ready")["total"] == 0
+
+
+def test_similar_recipes_fold_under_the_best_match(client, db_session, monkeypatch):
+    monkeypatch.setattr(index, "_DISH_OF", {"a": "a", "b": "a", "c": "a"})
+    stock(db_session, "egg", "potato")
+    add_recipe(db_session, "Tortilla", ["egg", "potato", "onion"], library_key="a")
+    add_recipe(db_session, "Spanish omelette", ["egg", "potato"], library_key="b")
+    add_recipe(db_session, "Omelette de patatas", ["egg"], library_key="c")
+    ready = home(client)["ready"]
+    assert ready["total"] == 1
+    assert names(ready["results"]) == ["Spanish omelette"]
+    assert names(ready["results"][0]["similar"]) == ["Omelette de patatas"]
+    # A worse match for the same dish is in its own group, and search has them all together.
+    assert names(home(client)["near"]["results"]) == ["Tortilla"]
+    assert names(search(client)["results"][0]["similar"]) == ["Omelette de patatas", "Tortilla"]
+
+
+def test_similar_recipes_are_in_the_library_and_in_one_group_each():
+    groups = json.loads(DEFAULT.with_name("similar.json").read_text(encoding="utf-8"))
+    keys = [key for group in groups for key in group]
+    assert len(keys) == len(set(keys))
+    assert all(len(group) > 1 for group in groups)
+    assert set(keys) <= {record["key"] for record in json.loads(gzip.decompress(DEFAULT.read_bytes()))}
 
 
 def test_home_for_an_empty_kitchen(client, db_session):
@@ -78,7 +119,7 @@ def test_home_for_an_empty_kitchen(client, db_session):
     body = home(client)
     assert names(body["starter"]) == ["Quick stew"]
     assert names(body["mine"]) == ["Mine"]
-    assert (body["cook_now"], body["small_shop"]) == ([], [])
+    assert body["ready"]["total"] == body["near"]["total"] == body["more"]["total"] == 0
 
 
 def test_only_this_kitchens_recipes_and_stock_count(client, db_session):
@@ -89,9 +130,9 @@ def test_only_this_kitchens_recipes_and_stock_count(client, db_session):
     add_recipe(db_session, "Eggs", ["egg"])
     add_recipe(db_session, "Gone", ["rice"], hidden=True)
     body = home(client)
-    assert names(body["cook_now"]) == ["Mine"]
-    assert body["cook_now"][0]["mine"] is True
-    assert body["small_shop"] == []
+    assert names(body["ready"]["results"]) == ["Mine"]
+    assert body["ready"]["results"][0]["mine"] is True
+    assert names(body["more"]["results"]) == ["Eggs"]
     assert names(search(client)["results"]) == ["Mine", "Eggs"]
 
 
@@ -153,6 +194,27 @@ def test_recipe_details(client, db_session):
     assert (chicken["status"], chicken["related"], chicken["raw_text"]) == ("missing", ["chicken thigh"], "1 chicken breast")
     assert (onion["status"], onion["quantity"], onion["unit"]) == ("have", None, None)
     assert salt["status"] == "staple"
+
+
+def test_too_little_still_counts_but_says_so(client, db_session):
+    db_session.add(InventoryItem(ingredient=ingredient(db_session, "chicken breast"), household_id=HOME, quantity=1, unit="lb"))
+    db_session.commit()
+    recipe = add_recipe(db_session, "Roast", ["chicken breast"])
+    line = recipe.ingredients[0]
+
+    def read(quantity, unit):
+        line.quantity, line.unit = quantity, unit
+        db_session.commit()
+        body = client.get(f"/recipes/{recipe.id}").json()
+        assert (body["percent"], body["missing"], body["needed"]) == (100, [], 1)
+        return body["ingredients"][0]["have_only"]
+
+    assert read(2, "lb") == 1
+    assert read(32, "oz") == 16
+    assert read(1, "lb") is None
+    # Pieces can't be compared with pounds, and "to taste" asks for no amount.
+    assert read(4, "each") is None
+    assert read(None, None) is None
 
 
 def test_details_of_another_kitchens_recipe_are_404(client, db_session):

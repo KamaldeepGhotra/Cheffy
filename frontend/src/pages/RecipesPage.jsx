@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { addMealPlanEntry, deleteMealPlanEntry, getMealPlan, getRecipeHome, searchRecipes } from '../api.js'
+import Meter from '../components/Meter.jsx'
 import RecipeForm from '../components/RecipeForm.jsx'
 import RecipeSheet from '../components/RecipeSheet.jsx'
-import WeekNav from '../components/WeekNav.jsx'
 import { plannedEntry } from '../planState.js'
-import { cardMeta, missingText } from '../recipeText.js'
+import { cardMeta, matchText } from '../recipeText.js'
 import { planLabel, toISODate } from '../week.js'
 import './recipes.css'
 
@@ -12,62 +12,88 @@ const SEARCH_DELAY = 250
 const NO_FILTERS = { quick: false, protein: false, light: false, kind: '' }
 const KINDS = { '': 'All dishes', meal: 'Meals', side: 'Sides and sauces', bread: 'Breads', dessert: 'Desserts', drink: 'Drinks' }
 
-// How many cards fit in VISIBLE_ROWS at the current width. The grid's column count comes from
-// media queries, so it has to be read off the element rather than guessed from window size.
-const VISIBLE_ROWS = 2
-
-function useRowCapacity(gridRef, rows) {
-  const [columns, setColumns] = useState(2)
-
-  useLayoutEffect(() => {
-    const el = gridRef.current
-    if (!el) return undefined
-
-    function measure() {
-      const template = getComputedStyle(el).gridTemplateColumns
-      const count = template.split(' ').filter(Boolean).length
-      setColumns(count || 1)
-    }
-
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [gridRef])
-
-  return columns * rows
+const GROUPS = {
+  ready: { title: 'You have everything', first: 4 },
+  near: { title: 'Nearly there', first: 4 },
+  more: { title: 'More recipes', first: Infinity },
 }
 
 function RecipeCard({ recipe, onOpen }) {
-  const count = recipe.missing.length
   return (
     <button type="button" className="card recipe-card" onClick={() => onOpen(recipe)}>
-      <span className={count === 0 ? 'badge badge-success' : 'badge badge-muted'}>
-        {count === 0 ? 'Ready to cook' : `${count} to buy`}
+      <span className="recipe-head">
+        <span className="recipe-title">{recipe.name}</span>
+        <span className="recipe-percent" aria-label={`${recipe.percent}% match`}>{recipe.percent}%</span>
       </span>
-      <span className="recipe-title">{recipe.name}</span>
-      {count > 0 && <span className="recipe-missing">{missingText(recipe.missing)}</span>}
+      <Meter percent={recipe.percent} />
+      <span className="recipe-missing">{matchText(recipe)}</span>
       <span className="recipe-meta">{cardMeta(recipe)}</span>
     </button>
   )
 }
 
-function Section({ title, note, recipes, onOpen }) {
-  const gridRef = useRef(null)
-  const capacity = useRowCapacity(gridRef, VISIBLE_ROWS)
+// A recipe, and behind a button the others for nearly the same dish.
+function RecipeCell({ recipe, onOpen }) {
   const [expanded, setExpanded] = useState(false)
+  const count = recipe.similar.length
+  return (
+    <div className="recipe-cell">
+      <RecipeCard recipe={recipe} onOpen={onOpen} />
+      {count > 0 && (
+        <button type="button" className="btn btn-ghost" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {expanded ? 'Show fewer' : `${count} more like this`}
+        </button>
+      )}
+      {expanded && recipe.similar.map((other) => <RecipeCard key={other.id} recipe={other} onOpen={onOpen} />)}
+    </div>
+  )
+}
+
+function Cards({ recipes, onOpen }) {
+  return (
+    <div className="recipe-list">
+      {recipes.map((recipe) => <RecipeCell key={recipe.id} recipe={recipe} onOpen={onOpen} />)}
+    </div>
+  )
+}
+
+// Starts with a few so the next group is in reach, then loads the rest a page at a time.
+function Group({ name, start, onOpen }) {
+  const { title, first } = GROUPS[name]
+  const [recipes, setRecipes] = useState(start.results)
+  const [shown, setShown] = useState(first)
+  const [page, setPage] = useState(1)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(null)
+
+  async function more() {
+    if (shown < recipes.length) {
+      setShown(Infinity)
+      return
+    }
+    setLoading(true)
+    setError(null)
+    try {
+      const next = await searchRecipes({ q: '', kind: 'meal', group: name, page: page + 1 })
+      setRecipes([...recipes, ...next.results])
+      setPage(page + 1)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  if (start.total === 0) return null
+  const visible = recipes.slice(0, shown)
   return (
     <section>
-      <div className="section-head"><h3>{title}</h3></div>
-      {note && <p className="muted section-note">{note}</p>}
-      <div className="recipe-list" ref={gridRef}>
-        {(expanded ? recipes : recipes.slice(0, capacity)).map((recipe) => (
-          <RecipeCard key={recipe.id} recipe={recipe} onOpen={onOpen} />
-        ))}
-      </div>
-      {recipes.length > capacity && (
-        <button type="button" className="btn btn-ghost show-all" onClick={() => setExpanded(!expanded)}>
-          {expanded ? 'Show fewer' : `Show all (${recipes.length})`}
+      <div className="section-head"><h3>{title} ({start.total})</h3></div>
+      <Cards recipes={visible} onOpen={onOpen} />
+      {error && <div className="banner-error"><span>{error}</span></div>}
+      {visible.length < start.total && (
+        <button type="button" className="btn show-all" onClick={more} disabled={loading}>
+          {loading ? 'Loading…' : 'Show more'}
         </button>
       )}
     </section>
@@ -85,32 +111,28 @@ function LoadingCards() {
 }
 
 function Home({ home, onOpen }) {
-  const { cook_now: cookNow, small_shop: smallShop, starter, mine } = home
+  const { starter, mine } = home
   return (
     <>
       {starter.length > 0 && (
-        <Section
-          title="A few to start with"
-          note="Add what you have on the Inventory tab to see what you can cook right now."
-          recipes={starter}
-          onOpen={onOpen}
-        />
+        <section>
+          <div className="section-head"><h3>A few to start with</h3></div>
+          <p className="muted section-note">Add the groceries you have to see what you can cook right now.</p>
+          <Cards recipes={starter} onOpen={onOpen} />
+        </section>
       )}
-      {cookNow.length > 0 && (
-        <Section title="Cook now" note="You have everything, apart from basics like salt and oil." recipes={cookNow} onOpen={onOpen} />
+      {mine.length > 0 && (
+        <section>
+          <div className="section-head"><h3>Your own recipes ({mine.length})</h3></div>
+          <Cards recipes={mine} onOpen={onOpen} />
+        </section>
       )}
-      {smallShop.length > 0 && (
-        <Section title="Worth a small shop" note="One to three things missing." recipes={smallShop} onOpen={onOpen} />
-      )}
-      {starter.length + cookNow.length + smallShop.length === 0 && (
-        <p className="empty">Nothing close to what's in your kitchen yet. Search above, or add more on the Inventory tab.</p>
-      )}
-      {mine.length > 0 && <Section title="Your recipes" recipes={mine} onOpen={onOpen} />}
+      {Object.keys(GROUPS).map((name) => <Group key={name} name={name} start={home[name]} onOpen={onOpen} />)}
     </>
   )
 }
 
-export default function RecipesPage({ weekStart, onWeekChange }) {
+export default function RecipesPage({ weekStart }) {
   const [home, setHome] = useState(null)
   const [homeError, setHomeError] = useState(null)
   const [query, setQuery] = useState('')
@@ -297,7 +319,6 @@ export default function RecipesPage({ weekStart, onWeekChange }) {
           <button type="button" className="btn" onClick={error.retry}>Retry</button>
         </div>
       ))}
-      <WeekNav weekStart={weekStart} onChange={onWeekChange} />
 
       {searching ? (
         <>
@@ -311,9 +332,7 @@ export default function RecipesPage({ weekStart, onWeekChange }) {
                 <p className="muted section-note">Recipes that don't give their time or nutrition are left out.</p>
               )}
               {found.total === 0 && <p className="empty">No recipes match. Try fewer words or filters.</p>}
-              <div className="recipe-list">
-                {found.results.map((recipe) => <RecipeCard key={recipe.id} recipe={recipe} onOpen={setOpen} />)}
-              </div>
+              <Cards recipes={found.results} onOpen={setOpen} />
               {found.results.length < found.total && (
                 <button type="button" className="btn show-all" onClick={() => runSearch(found.page + 1)} disabled={loadingMore}>
                   {loadingMore ? 'Loading…' : 'Show more'}

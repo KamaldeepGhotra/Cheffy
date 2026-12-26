@@ -3,7 +3,23 @@ export const KINDS = { meal: 'Meal', side: 'Side or sauce', bread: 'Bread', dess
 export function missingText(names) {
   if (names.length === 0) return 'You have everything'
   const more = names.length - 3
-  return `Missing: ${names.slice(0, 3).join(', ')}${more > 0 ? ` +${more} more` : ''}`
+  return `Missing ${names.slice(0, 3).join(', ')}${more > 0 ? ` +${more} more` : ''}`
+}
+
+// "You have 5 of 6. Missing butter", for a card with its match.
+export function matchText({ needed, missing }) {
+  if (missing.length === 0) return 'You have everything'
+  return `You have ${needed - missing.length} of ${needed}. ${missingText(missing)}`
+}
+
+function amount(quantity, unit) {
+  const number = Number(quantity.toFixed(2))
+  return unit === 'each' ? `${number}` : `${number} ${unit}`
+}
+
+// For an ingredient that is on hand, but less of it than the recipe asks for.
+export function shortText({ quantity, unit, have_only: have }) {
+  return have == null ? null : `Needs ${amount(quantity, unit)}, you have ${amount(have, unit)}`
 }
 
 function timeText(minutes) {

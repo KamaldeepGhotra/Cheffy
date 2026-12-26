@@ -54,8 +54,11 @@ class RecipeCard(BaseModel):
     protein: float | None
     # What isn't in the kitchen, without staples like salt and oil.
     missing: list[str]
-    uses: int
+    needed: int
+    percent: int
     mine: bool
+    # Other recipes for nearly the same dish.
+    similar: list["RecipeCard"] = []
 
 
 class RecipeResults(BaseModel):
@@ -64,8 +67,10 @@ class RecipeResults(BaseModel):
 
 
 class RecipeHome(BaseModel):
-    cook_now: list[RecipeCard]
-    small_shop: list[RecipeCard]
+    # The start of each group. GET /recipes with `group` has the rest.
+    ready: RecipeResults
+    near: RecipeResults
+    more: RecipeResults
     # Only filled while the kitchen is empty.
     starter: list[RecipeCard]
     mine: list[RecipeCard]
@@ -78,6 +83,9 @@ class RecipeIngredientOut(BaseModel):
     unit: str | None
     raw_text: str
     status: Literal["have", "missing", "staple"]
+    # How much is on hand, in this line's unit, when that is less than the recipe asks for.
+    # Null when there is enough, or when the two can't be compared.
+    have_only: float | None
     # Other kinds of the same thing on hand, like thighs when the recipe wants breasts.
     related: list[str]
 
@@ -98,6 +106,8 @@ class RecipeOut(BaseModel):
     steps: list[str]
     ingredients: list[RecipeIngredientOut]
     missing: list[str]
+    needed: int
+    percent: int
     mine: bool
 
 
