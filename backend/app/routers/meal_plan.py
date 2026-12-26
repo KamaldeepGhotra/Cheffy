@@ -2,11 +2,20 @@ from datetime import date, datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.auth import current_household, locked_household
-from app.cooking import deduct_stock, restore_stock
+from app.cooking import deduct_stock, restore_stock, use_up
 from app.db import get_db
 from app.models import Household, MealPlanEntry, Profile
+from app.routers.inventory import get_item_or_404
 from app.routers.recipes import get_recipe_or_404
-from app.schemas import CookResult, MealPlanEntryCreate, MealPlanEntryOut, MealPlanEntryUpdate
+from app.schemas import (
+    CookRecipe,
+    CookResult,
+    ItemToCheck,
+    MealPlanEntryCreate,
+    MealPlanEntryOut,
+    MealPlanEntryUpdate,
+    UsedUp,
+)
 
 router = APIRouter(prefix="/meal-plan", tags=["meal-plan"])
 
@@ -109,6 +118,39 @@ def _claim(db: Session, entry_id: int, cooked: bool) -> bool:
     return changed == 1
 
 
+def _cook(db: Session, entry: MealPlanEntry, planned: bool) -> CookResult:
+    if not _claim(db, entry.id, cooked=True):
+        raise HTTPException(status_code=409, detail="This meal is already marked as cooked")
+    entry.cooked_deductions, check = deduct_stock(db, entry)
+    items = [ItemToCheck(item_id=row.id, name=row.ingredient.name) for row in check]
+    db.commit()
+    db.refresh(entry)
+    return CookResult(entry=_to_out(entry), planned=planned, check=items)
+
+
+# Cooks this week's planned meal if there is one, so it isn't left on the plan to cook again.
+@router.post("/cook", response_model=CookResult)
+def cook_recipe(
+    payload: CookRecipe,
+    household: Household = Depends(locked_household),
+    db: Session = Depends(get_db),
+):
+    recipe = get_recipe_or_404(db, payload.recipe_id, household.id)
+    waiting = (
+        db.query(MealPlanEntry)
+        .filter_by(household_id=household.id, week_start=payload.week_start, recipe_id=recipe.id, cooked_at=None)
+        .order_by(MealPlanEntry.id)
+        .all()
+    )
+    entry = min(waiting, key=lambda entry: entry.day != payload.day, default=None)
+    if entry:
+        return _cook(db, entry, planned=True)
+    entry = MealPlanEntry(household_id=household.id, servings=recipe.servings, **payload.model_dump())
+    db.add(entry)
+    db.flush()
+    return _cook(db, entry, planned=False)
+
+
 @router.post("/{entry_id}/cook", response_model=CookResult)
 def cook_entry(
     entry_id: int,
@@ -116,17 +158,28 @@ def cook_entry(
     db: Session = Depends(get_db),
 ):
     entry = _get_entry_or_404(db, entry_id, household.id)
-    if not _claim(db, entry_id, cooked=True):
-        raise HTTPException(status_code=409, detail="This meal is already marked as cooked")
-    entry.cooked_deductions, check = deduct_stock(db, entry)
+    return _cook(db, entry, planned=True)
+
+
+@router.post("/{entry_id}/used-up", status_code=204)
+def used_up(
+    entry_id: int,
+    payload: UsedUp,
+    household: Household = Depends(locked_household),
+    db: Session = Depends(get_db),
+):
+    entry = _get_entry_or_404(db, entry_id, household.id)
+    item = get_item_or_404(db, payload.item_id, household.id)
+    if entry.cooked_at is None:
+        raise HTTPException(status_code=409, detail="This meal isn't marked as cooked")
+    use_up(db, entry, item)
     db.commit()
-    db.refresh(entry)
-    return CookResult(entry=_to_out(entry), check=check)
 
 
 @router.delete("/{entry_id}/cook", response_model=MealPlanEntryOut)
 def undo_cook(
     entry_id: int,
+    remove: bool = False,  # also take the meal off the plan, when cooking put it there
     household: Household = Depends(locked_household),
     db: Session = Depends(get_db),
 ):
@@ -135,6 +188,8 @@ def undo_cook(
         raise HTTPException(status_code=409, detail="This meal isn't marked as cooked")
     restore_stock(db, entry)
     entry.cooked_deductions = None
+    restored = _to_out(entry)
+    if remove:
+        db.delete(entry)
     db.commit()
-    db.refresh(entry)
-    return _to_out(entry)
+    return restored

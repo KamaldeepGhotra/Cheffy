@@ -22,7 +22,7 @@ def _to_out(item: InventoryItem) -> InventoryItemOut:
     )
 
 
-def _get_item_or_404(db: Session, item_id: int, household_id: int) -> InventoryItem:
+def get_item_or_404(db: Session, item_id: int, household_id: int) -> InventoryItem:
     item = db.query(InventoryItem).filter_by(id=item_id, household_id=household_id).first()
     if not item:
         raise HTTPException(status_code=404, detail="Inventory item not found")
@@ -62,7 +62,7 @@ def update_inventory_item(
     household: Household = Depends(locked_household),
     db: Session = Depends(get_db),
 ):
-    item = _get_item_or_404(db, item_id, household.id)
+    item = get_item_or_404(db, item_id, household.id)
     fields = payload.model_dump(exclude_unset=True)
     quantity = fields.get("quantity", item.quantity)
     others = (
@@ -96,6 +96,6 @@ def delete_inventory_item(
     household: Household = Depends(locked_household),
     db: Session = Depends(get_db),
 ):
-    item = _get_item_or_404(db, item_id, household.id)
+    item = get_item_or_404(db, item_id, household.id)
     db.delete(item)
     db.commit()

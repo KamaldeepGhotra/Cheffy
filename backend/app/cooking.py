@@ -8,11 +8,20 @@ from app.models import Household, InventoryItem, MealPlanEntry
 from app.stock import EMPTY, Need, allocate, put_in
 
 
-def deduct_stock(db: Session, entry: MealPlanEntry) -> tuple[list[dict], list[str]]:
+def _taken(row: InventoryItem, quantity: float | None) -> dict:
+    return {
+        "ingredient_id": row.ingredient_id,
+        "unit": row.unit,
+        "quantity": quantity,
+        "added_date": row.added_date.isoformat() if row.added_date else None,
+    }
+
+
+def deduct_stock(db: Session, entry: MealPlanEntry) -> tuple[list[dict], list[InventoryItem]]:
     """Take a cooked meal's ingredients out of inventory, oldest stock first. Does not commit.
 
-    Returns what was taken, in each row's own unit, and the ingredients to check by hand:
-    those that ran short while there was also stock in a unit that can't be converted.
+    Returns what was taken, in each row's own unit, and the rows only a person can judge: those
+    without a known amount, and those in another kind of unit when the rest ran short.
     """
     basics = read_basics(db.get(Household, entry.household_id))
     scale = entry.servings / entry.recipe.servings
@@ -28,24 +37,29 @@ def deduct_stock(db: Session, entry: MealPlanEntry) -> tuple[list[dict], list[st
         .all()
     )
     deductions: list[dict] = []
-    check: list[str] = []
+    check: dict[int, InventoryItem] = {}
     for allocation in allocate(rows, needs):
         for row, taken in allocation.taken:
-            deductions.append({
-                "ingredient_id": row.ingredient_id,
-                "unit": row.unit,
-                "quantity": taken,
-                "added_date": row.added_date.isoformat() if row.added_date else None,
-            })
+            deductions.append(_taken(row, taken))
             row.quantity -= taken
-            if row.quantity < EMPTY:
-                db.delete(row)
-        name = allocation.need.name
-        if allocation.short and allocation.unconvertible and name not in check:
-            check.append(name)
+        for row in allocation.unconvertible:
+            if row.quantity is None or allocation.short:
+                check[row.id] = row
+    for row in rows:
+        if row.quantity is not None and row.quantity < EMPTY:
+            db.delete(row)
+            check.pop(row.id, None)
     db.flush()
 
-    return deductions, check
+    return deductions, list(check.values())
+
+
+def use_up(db: Session, entry: MealPlanEntry, row: InventoryItem) -> None:
+    """Remove what a cooked meal finished, so that undoing the meal brings it back. Does not commit."""
+    # A new list, because a change inside the old one wouldn't be saved.
+    entry.cooked_deductions = [*(entry.cooked_deductions or []), _taken(row, row.quantity)]
+    db.delete(row)
+    db.flush()
 
 
 def restore_stock(db: Session, entry: MealPlanEntry) -> None:

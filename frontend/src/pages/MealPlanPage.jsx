@@ -9,6 +9,7 @@ import {
   uncookMealPlanEntry,
   updateMealPlanEntry,
 } from '../api.js'
+import UsedUp from '../components/UsedUp.jsx'
 import WeekNav from '../components/WeekNav.jsx'
 import { DAY_NAMES, dayOfWeek, formatDay, toISODate } from '../week.js'
 import { plannedEntry } from '../planState.js'
@@ -52,7 +53,7 @@ export default function MealPlanPage({ me, weekStart, onWeekChange }) {
   const [savingAdd, setSavingAdd] = useState(false)
   const [selectedId, setSelectedId] = useState(null)
   const [busyId, setBusyId] = useState(null)
-  const [toCheck, setToCheck] = useState([])
+  const [toCheck, setToCheck] = useState(null)
 
   const members = me.kitchen.members
   const shared = members.length > 1
@@ -114,7 +115,7 @@ export default function MealPlanPage({ me, weekStart, onWeekChange }) {
     setSelectedId(null)
     setAdding(null)
     setActionError(null)
-    setToCheck([])
+    setToCheck(null)
     refresh()
   }, [weekKey])
 
@@ -166,7 +167,7 @@ export default function MealPlanPage({ me, weekStart, onWeekChange }) {
       const { entry: updated, check } = await cookMealPlanEntry(entry.id)
       replaceEntry(updated)
       if (selectedId === entry.id) setSelectedId(null)
-      if (shownWeek.current === weekKey) setToCheck(check)
+      if (shownWeek.current === weekKey) setToCheck({ entryId: entry.id, items: check })
     } catch (err) {
       setActionError(err.message)
     } finally {
@@ -179,7 +180,7 @@ export default function MealPlanPage({ me, weekStart, onWeekChange }) {
     setBusyId(entry.id)
     try {
       replaceEntry(await uncookMealPlanEntry(entry.id))
-      setToCheck([])
+      setToCheck(null)
     } catch (err) {
       setActionError(err.message)
     } finally {
@@ -263,7 +264,7 @@ export default function MealPlanPage({ me, weekStart, onWeekChange }) {
 
   return (
     <div>
-      <h2>Meal Plan</h2>
+      <h2>Plan</h2>
       <WeekNav weekStart={weekStart} onChange={onWeekChange} />
 
       {loadError && (
@@ -278,10 +279,10 @@ export default function MealPlanPage({ me, weekStart, onWeekChange }) {
         </div>
       )}
 
-      {toCheck.length > 0 && (
+      {toCheck?.items.length > 0 && (
         <div className="check-note" role="status">
-          <span>Check these yourself: {toCheck.join(', ')}</span>
-          <button type="button" className="btn btn-ghost" onClick={() => setToCheck([])}>Dismiss</button>
+          <UsedUp key={toCheck.entryId} entryId={toCheck.entryId} items={toCheck.items} />
+          <button type="button" className="btn btn-ghost" onClick={() => setToCheck(null)}>Done</button>
         </div>
       )}
 
@@ -295,7 +296,7 @@ export default function MealPlanPage({ me, weekStart, onWeekChange }) {
         )}
         {entries && planned.length === 0 && (
           <p className="empty">
-            Nothing planned yet. Pick some on the Recipes tab.
+            Nothing planned yet. The plan is optional: open a recipe to plan it for a day.
           </p>
         )}
         {planned.length > 0 && (

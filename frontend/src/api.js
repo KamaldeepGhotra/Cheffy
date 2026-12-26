@@ -140,13 +140,23 @@ export async function updateMealPlanEntry(entryId, fields) {
   return request(`/meal-plan/${entryId}`, { method: 'PATCH', body: fields })
 }
 
-// Takes the meal's ingredients out of inventory. `check` lists what couldn't be converted.
+// Takes the meal's ingredients out of the groceries. `check` lists those that may be used up.
 export async function cookMealPlanEntry(entryId) {
   return request(`/meal-plan/${entryId}/cook`, { method: 'POST' })
 }
 
-export async function uncookMealPlanEntry(entryId) {
-  return request(`/meal-plan/${entryId}/cook`, { method: 'DELETE' })
+// Cooks a recipe today, planned or not. `planned` says whether it was.
+export async function cookRecipe({ recipeId, weekStart, day }) {
+  return request('/meal-plan/cook', { method: 'POST', body: { recipe_id: recipeId, week_start: weekStart, day } })
+}
+
+export async function markUsedUp(entryId, itemId) {
+  return request(`/meal-plan/${entryId}/used-up`, { method: 'POST', body: { item_id: itemId } })
+}
+
+// `remove` also takes the meal off the plan, for one that was cooked without being planned.
+export async function uncookMealPlanEntry(entryId, remove = false) {
+  return request(`/meal-plan/${entryId}/cook${remove ? '?remove=true' : ''}`, { method: 'DELETE' })
 }
 
 // Filters left out are off. Recipes that don't state a value never match a filter on it.

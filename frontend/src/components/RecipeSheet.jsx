@@ -1,7 +1,17 @@
 import { useEffect, useState } from 'react'
-import { deleteRecipe, getRecipe } from '../api.js'
+import {
+  addMealPlanEntry,
+  cookRecipe,
+  deleteMealPlanEntry,
+  deleteRecipe,
+  getRecipe,
+  uncookMealPlanEntry,
+} from '../api.js'
 import Meter from './Meter.jsx'
+import Sheet from './Sheet.jsx'
+import UsedUp from './UsedUp.jsx'
 import { cardMeta, matchText, nutritionText, shortText, stepTexts } from '../recipeText.js'
+import { nextDays } from '../week.js'
 
 const LICENCE_URL = 'https://creativecommons.org/licenses/by-sa/4.0/'
 
@@ -104,8 +114,87 @@ function OwnerActions({ recipe, onEdit, onDeleted }) {
   )
 }
 
+// Cook now, or plan it for one of the next days. Each can be taken back.
+function Actions({ recipe, onCooked }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const [choosing, setChoosing] = useState(false)
+  // What cooking or planning answered, null before and after undoing it.
+  const [cooked, setCooked] = useState(null)
+  const [planned, setPlanned] = useState(null)
+
+  async function act(change) {
+    setError(null)
+    setBusy(true)
+    try {
+      await change()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const cook = () => act(async () => {
+    const [today] = nextDays()
+    setCooked(await cookRecipe({ recipeId: recipe.id, ...today }))
+    onCooked()
+  })
+  const undoCook = () => act(async () => {
+    await uncookMealPlanEntry(cooked.entry.id, !cooked.planned)
+    setCooked(null)
+    onCooked()
+  })
+  const plan = ({ label, ...when }) => act(async () => {
+    const entry = await addMealPlanEntry({ ...when, recipeId: recipe.id, servings: recipe.servings })
+    setPlanned({ id: entry.id, label })
+    setChoosing(false)
+  })
+  const undoPlan = () => act(async () => {
+    await deleteMealPlanEntry(planned.id)
+    setPlanned(null)
+  })
+
+  return (
+    <div className="sheet-actions">
+      {error && <div className="banner-error" role="alert"><span>{error}</span></div>}
+      {cooked ? (
+        <>
+          <div className="action-row" role="status">
+            <span className="badge badge-success">Cooked ✓</span>
+            <span className="muted">Your groceries are up to date.</span>
+            <button type="button" className="btn btn-ghost" onClick={undoCook} disabled={busy}>Undo</button>
+          </div>
+          <UsedUp entryId={cooked.entry.id} items={cooked.check} />
+        </>
+      ) : (
+        <>
+          <div className="action-row">
+            <button type="button" className="btn btn-primary" onClick={cook} disabled={busy}>Cook this</button>
+          </div>
+          {planned ? (
+            <div className="action-row" role="status">
+              <span className="badge badge-success">Planned for {planned.label.replace('Today', 'today')} ✓</span>
+              <button type="button" className="btn btn-ghost" onClick={undoPlan} disabled={busy}>Undo</button>
+            </div>
+          ) : (
+            <button type="button" className="btn btn-ghost" aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>Plan for a day</button>
+          )}
+          {choosing && (
+            <div className="chips">
+              {nextDays().map((day) => (
+                <button key={day.label} type="button" className="chip" onClick={() => plan(day)} disabled={busy}>{day.label}</button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
 // `card` is what the list already knows, so the title shows while the rest loads.
-export default function RecipeSheet({ card, planned, label, busy, disabled, onPlan, onUndo, onEdit, onDeleted, onClose }) {
+export default function RecipeSheet({ card, onEdit, onDeleted, onCooked, onClose }) {
   const [recipe, setRecipe] = useState(null)
   const [error, setError] = useState(null)
   const [attempt, setAttempt] = useState(0)
@@ -119,49 +208,28 @@ export default function RecipeSheet({ card, planned, label, busy, disabled, onPl
     return () => { cancelled = true }
   }, [card.id, attempt])
 
-  useEffect(() => {
-    function onKey(e) {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={card.name} onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-head">
-          <h3>{card.name}</h3>
-          <button type="button" className="btn btn-ghost" onClick={onClose} aria-label="Close">×</button>
+    <Sheet title={card.name} onClose={onClose}>
+      {error && (
+        <div className="banner-error">
+          <span>{error}</span>
+          <button type="button" className="btn" onClick={() => setAttempt(attempt + 1)}>Retry</button>
         </div>
-        {error && (
-          <div className="banner-error">
-            <span>{error}</span>
-            <button type="button" className="btn" onClick={() => setAttempt(attempt + 1)}>Retry</button>
-          </div>
-        )}
-        {!recipe && !error && (
-          <div className="loading" aria-label="Loading">
-            <span className="skeleton" />
-            <span className="skeleton" />
-            <span className="skeleton" />
-          </div>
-        )}
-        {recipe && <Details recipe={recipe} />}
-        <div className="recipe-actions">
-          {planned ? (
-            <>
-              <span className="badge badge-success">Planned ✓</span>
-              <button type="button" className="btn btn-ghost" onClick={onUndo} disabled={busy}>Undo</button>
-            </>
-          ) : (
-            <button type="button" className="btn btn-primary" onClick={onPlan} disabled={busy || disabled}>
-              {busy ? 'Planning…' : label}
-            </button>
-          )}
+      )}
+      {!recipe && !error && (
+        <div className="loading" aria-label="Loading">
+          <span className="skeleton" />
+          <span className="skeleton" />
+          <span className="skeleton" />
         </div>
-        {recipe && <OwnerActions recipe={recipe} onEdit={onEdit} onDeleted={onDeleted} />}
-      </div>
-    </div>
+      )}
+      {recipe && (
+        <>
+          <Details recipe={recipe} />
+          <OwnerActions recipe={recipe} onEdit={onEdit} onDeleted={onDeleted} />
+          <Actions recipe={recipe} onCooked={onCooked} />
+        </>
+      )}
+    </Sheet>
   )
 }

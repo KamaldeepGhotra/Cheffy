@@ -68,7 +68,7 @@ def test_cook_stops_at_zero_and_removes_the_row(client, db_session):
 def test_uncomparable_stock_is_left_and_reported(client, db_session):
     entry_id = seed(db_session, [("rice", 2, "cup"), ("salt", 1, "tsp")], [("rice", 1, "bag")])
     before = stock(db_session)
-    assert client.post(f"/meal-plan/{entry_id}/cook").json()["check"] == ["rice"]
+    assert client.post(f"/meal-plan/{entry_id}/cook").json()["check"][0]["name"] == "rice"
     assert stock(db_session) == before
 
 
@@ -193,3 +193,55 @@ def test_ranking_groceries_and_cooking_agree(client, db_session):
     assert [line["ingredient_name"] for line in listed["check"]] == ["salt"]
     client.post(f"/meal-plan/{entry_id}/cook")
     assert stock(db_session) == []
+
+
+def cook_now(client, db_session, day=2):
+    [recipe] = db_session.query(Recipe).all()
+    return client.post("/meal-plan/cook", json={"week_start": "2026-09-07", "day": day, "recipe_id": recipe.id})
+
+
+def test_cook_without_a_plan_and_undo(client, db_session):
+    entry_id = seed(db_session, [("chicken", 800, "g")], [("chicken", 1000, "g")])
+    client.delete(f"/meal-plan/{entry_id}")
+    before = stock(db_session)
+
+    body = cook_now(client, db_session).json()
+    assert (body["planned"], body["entry"]["day"], body["entry"]["servings"]) == (False, 2, 4)
+    assert stock(db_session)[0][2] == 200
+
+    assert client.delete(f"/meal-plan/{body['entry']['id']}/cook", params={"remove": True}).status_code == 200
+    assert stock(db_session) == before
+    assert db_session.query(MealPlanEntry).count() == 0
+
+
+def test_cooking_a_planned_recipe_uses_the_plan(client, db_session):
+    entry_id = seed(db_session, [("chicken", 800, "g")], [("chicken", 1000, "g")], servings=2)
+    body = cook_now(client, db_session).json()
+    assert (body["planned"], body["entry"]["id"]) == (True, entry_id)
+    assert stock(db_session)[0][2] == 600
+    # Cooking it once more is a second meal.
+    assert cook_now(client, db_session).json()["planned"] is False
+    assert db_session.query(MealPlanEntry).count() == 2
+
+
+def test_used_up_comes_back_with_undo(client, db_session):
+    entry_id = seed(
+        db_session, [("rice", 1, "cup"), ("parsley", None, None), ("milk", 1, "cup")],
+        [("rice", None, None), ("parsley", 1, "bunch"), ("milk", 1, "bag"), ("egg", None, None)])
+    before = stock(db_session)
+    check = client.post(f"/meal-plan/{entry_id}/cook").json()["check"]
+    assert [item["name"] for item in check] == ["rice", "milk"]
+    for item in check:
+        assert client.post(f"/meal-plan/{entry_id}/used-up", json={"item_id": item["item_id"]}).status_code == 204
+    assert client.post(f"/meal-plan/{entry_id}/used-up", json={"item_id": check[0]["item_id"]}).status_code == 404
+    assert len(stock(db_session)) == 2
+
+    client.delete(f"/meal-plan/{entry_id}/cook")
+    assert stock(db_session) == before
+
+
+def test_nothing_is_used_up_by_a_meal_not_cooked(client, db_session):
+    entry_id = seed(db_session, [("rice", 1, "cup")], [("rice", None, None)])
+    [item] = db_session.query(InventoryItem).all()
+    assert client.post(f"/meal-plan/{entry_id}/used-up", json={"item_id": item.id}).status_code == 409
+    assert db_session.query(InventoryItem).count() == 1

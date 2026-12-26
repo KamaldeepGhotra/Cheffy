@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { addMealPlanEntry, deleteMealPlanEntry, getMealPlan, getRecipeHome, searchRecipes } from '../api.js'
+import { getRecipeHome, searchRecipes } from '../api.js'
 import Meter from '../components/Meter.jsx'
 import RecipeForm from '../components/RecipeForm.jsx'
 import RecipeSheet from '../components/RecipeSheet.jsx'
-import { plannedEntry } from '../planState.js'
 import { cardMeta, matchText } from '../recipeText.js'
-import { planLabel, toISODate } from '../week.js'
 import './recipes.css'
 
 const SEARCH_DELAY = 250
@@ -135,7 +133,7 @@ function Home({ home, onOpen, onAddGroceries }) {
   )
 }
 
-export default function RecipesPage({ weekStart, onOpenTab }) {
+export default function RecipesPage({ onOpenTab }) {
   const [home, setHome] = useState(null)
   const [homeError, setHomeError] = useState(null)
   const [query, setQuery] = useState('')
@@ -147,21 +145,13 @@ export default function RecipesPage({ weekStart, onOpenTab }) {
   const [open, setOpen] = useState(null)
   // The form on screen: {} to add a recipe, { recipe } to edit one.
   const [form, setForm] = useState(null)
-  // This week's meals from the server, null until loaded. "Planned" is always read from here.
-  const [entries, setEntries] = useState(null)
-  const [planError, setPlanError] = useState(null)
-  const [actionError, setActionError] = useState(null)
-  const [planningId, setPlanningId] = useState(null)
-
-  const weekKey = toISODate(weekStart)
-  // The week on screen now. A slow answer for a week already left must not land on this one.
-  const shownWeek = useRef(weekKey)
-  shownWeek.current = weekKey
 
   async function loadHome() {
     setHomeError(null)
     try {
-      setHome(await getRecipeHome())
+      const loaded = await getRecipeHome()
+      // The groups keep what they showed until they get a new key.
+      setHome((prev) => ({ ...loaded, version: (prev?.version ?? 0) + 1 }))
     } catch (err) {
       setHomeError(err.message)
     }
@@ -170,21 +160,6 @@ export default function RecipesPage({ weekStart, onOpenTab }) {
   useEffect(() => {
     loadHome()
   }, [])
-
-  async function loadPlan() {
-    setPlanError(null)
-    try {
-      const loaded = await getMealPlan(weekKey)
-      if (shownWeek.current === weekKey) setEntries(loaded)
-    } catch (err) {
-      if (shownWeek.current === weekKey) setPlanError(err.message)
-    }
-  }
-
-  useEffect(() => {
-    setEntries(null)
-    loadPlan()
-  }, [weekKey])
 
   const text = query.trim()
   const searching = text !== '' || Object.values(filters).some(Boolean)
@@ -231,39 +206,7 @@ export default function RecipesPage({ weekStart, onOpenTab }) {
     setFilters({ ...filters, [name]: !filters[name] })
   }
 
-  async function plan(recipe) {
-    setActionError(null)
-    setPlanningId(recipe.id)
-    try {
-      const entry = await addMealPlanEntry({
-        weekStart: weekKey,
-        recipeId: recipe.id,
-        servings: recipe.servings,
-      })
-      if (shownWeek.current === weekKey) setEntries((prev) => [...(prev ?? []), entry])
-    } catch (err) {
-      setActionError({ message: err.message, retry: () => plan(recipe) })
-    } finally {
-      setPlanningId(null)
-    }
-  }
-
-  async function undoPlan(recipe) {
-    const entry = plannedEntry(entries ?? [], recipe.id)
-    if (!entry) return
-    setActionError(null)
-    setPlanningId(recipe.id)
-    try {
-      await deleteMealPlanEntry(entry.id)
-      setEntries((prev) => prev && prev.filter((e) => e.id !== entry.id))
-    } catch (err) {
-      setActionError({ message: err.message, retry: () => undoPlan(recipe) })
-    } finally {
-      setPlanningId(null)
-    }
-  }
-
-  // A saved or deleted recipe can change every list, so both are read again.
+  // Cooking, saving or deleting a recipe can change every list, so both are read again.
   function refreshLists() {
     loadHome()
     if (searching) {
@@ -288,8 +231,6 @@ export default function RecipesPage({ weekStart, onOpenTab }) {
   const errors = [
     homeError && !searching && { message: homeError, retry: loadHome },
     searchError,
-    planError && { message: `Couldn't load this week's plan: ${planError}`, retry: loadPlan },
-    actionError,
   ].filter(Boolean)
 
   return (
@@ -347,7 +288,7 @@ export default function RecipesPage({ weekStart, onOpenTab }) {
       ) : (
         <>
           {!home && !homeError && <LoadingCards />}
-          {home && <Home home={home} onOpen={setOpen} onAddGroceries={() => onOpenTab('groceries')} />}
+          {home && <Home key={home.version} home={home} onOpen={setOpen} onAddGroceries={() => onOpenTab('groceries')} />}
         </>
       )}
 
@@ -355,17 +296,12 @@ export default function RecipesPage({ weekStart, onOpenTab }) {
         <RecipeSheet
           key={open.id}
           card={open}
-          planned={plannedEntry(entries ?? [], open.id) !== null}
-          label={planLabel(weekStart)}
-          disabled={entries === null}
-          busy={planningId === open.id}
-          onPlan={() => plan(open)}
-          onUndo={() => undoPlan(open)}
           onEdit={(recipe) => {
             setOpen(null)
             setForm({ recipe })
           }}
           onDeleted={deleted}
+          onCooked={refreshLists}
           onClose={closeSheet}
         />
       )}

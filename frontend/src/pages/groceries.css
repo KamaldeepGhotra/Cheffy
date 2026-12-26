@@ -30,9 +30,9 @@
 
 .grocery { flex-wrap: wrap; }
 .amount-editor { flex: 1 0 100%; padding: var(--space-2) 0 var(--space-4); }
-.stepper { display: flex; gap: var(--space-2); }
-.stepper input { width: 6rem; text-align: center; }
-.stepper .btn { font-size: var(--text-lg); }
+.amount-stepper { display: flex; gap: var(--space-2); }
+.amount-stepper input { width: 6rem; text-align: center; }
+.amount-stepper .btn { font-size: var(--text-lg); }
 
 .add-box .warn { margin: var(--space-2) 0 0; color: var(--warning); }
 /* Keeps its height, so the list below doesn't jump when a message comes or goes. */

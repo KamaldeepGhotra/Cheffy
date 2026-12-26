@@ -228,10 +228,28 @@ class MealPlanEntryOut(BaseModel):
     cooked_at: datetime | None
 
 
+class CookRecipe(BaseModel):
+    recipe_id: int
+    # Today, on the caller's own calendar.
+    week_start: date
+    day: int = Field(ge=0, le=6)
+
+
+class ItemToCheck(BaseModel):
+    item_id: int
+    name: str
+
+
 class CookResult(BaseModel):
     entry: MealPlanEntryOut
-    # Ingredients whose stock could not be converted, for a person to look at.
-    check: list[str]
+    # Whether the meal was planned before. If not, undoing it should remove it too.
+    planned: bool
+    # Groceries it used without knowing how much is left, to ask if they are used up.
+    check: list[ItemToCheck]
+
+
+class UsedUp(BaseModel):
+    item_id: int
 
 
 class MealPlanEntryUpdate(BaseModel):

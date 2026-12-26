@@ -77,6 +77,6 @@ def test_cooking_leaves_basics_alone(client, db_session):
 
 def test_cooking_leaves_unknown_amounts_and_says_so(client, db_session):
     entry = seed(db_session, [("rice", 100, "g")], [("rice", None, None)])
-    assert client.post(f"/meal-plan/{entry}/cook").json()["check"] == ["rice"]
+    assert client.post(f"/meal-plan/{entry}/cook").json()["check"][0]["name"] == "rice"
     [item] = db_session.query(InventoryItem).filter_by(household_id=HOME)
     assert item.quantity is None

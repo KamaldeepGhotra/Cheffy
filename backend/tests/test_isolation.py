@@ -68,6 +68,7 @@ CALLS = [
     ("DELETE", "/meal-plan/{entry}", None),
     ("POST", "/meal-plan/{entry}/cook", None),
     ("DELETE", "/meal-plan/{entry}/cook", None),
+    ("POST", "/meal-plan/{entry}/used-up", {"item_id": 1}),
 ]
 
 
@@ -89,6 +90,20 @@ def test_every_route_with_an_id_is_covered_above():
 def test_planning_another_kitchens_recipe_is_404(client, theirs):
     response = client.post("/meal-plan", json={"week_start": WEEK, "recipe_id": theirs["recipe"], "servings": 1})
     assert response.status_code == 404
+
+
+def test_cooking_another_kitchens_recipe_is_404(client, db_session, theirs):
+    before = everything(db_session)
+    assert client.post("/meal-plan/cook", json={"week_start": WEEK, "day": 1, "recipe_id": theirs["recipe"]}).status_code == 404
+    assert everything(db_session) == before
+
+
+def test_using_up_another_kitchens_item_is_404(client, db_session, theirs):
+    recipe = client.post("/recipes", json=RECIPE).json()["id"]
+    mine = client.post("/meal-plan/cook", json={"week_start": WEEK, "day": 1, "recipe_id": recipe}).json()["entry"]["id"]
+    before = everything(db_session)
+    assert client.post(f"/meal-plan/{mine}/used-up", json={"item_id": theirs["item"]}).status_code == 404
+    assert everything(db_session) == before
 
 
 def test_lists_never_include_another_kitchens_things(client, other_client, theirs):

@@ -36,7 +36,11 @@ export function formatDay(date) {
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }
 
-export function planLabel(weekStart, today = new Date()) {
-  const thisWeek = toISODate(startOfWeek(today)) === toISODate(weekStart)
-  return thisWeek ? 'Plan this week' : `Plan for week of ${formatDay(weekStart)}`
+// Today and the six days after it, with where each one is in the meal plan.
+export function nextDays(today = new Date()) {
+  return DAY_NAMES.map((_, ahead) => {
+    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + ahead)
+    const day = todayIndex(date)
+    return { label: ahead === 0 ? 'Today' : DAY_NAMES[day], weekStart: toISODate(startOfWeek(date)), day }
+  })
 }

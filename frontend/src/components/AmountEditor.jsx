@@ -31,7 +31,7 @@ export default function AmountEditor({ item, busy, onSave, onCancel }) {
 
   return (
     <form className="amount-editor" onSubmit={submit}>
-      <div className="stepper">
+      <div className="amount-stepper">
         <button type="button" className="btn" onClick={() => move(-step)} disabled={Number(quantity) <= step} aria-label="Less">−</button>
         <input type="number" min="0" step="any" inputMode="decimal" autoFocus value={quantity} onChange={(e) => setQuantity(e.target.value)} aria-label={`Amount of ${item.ingredient_name}`} />
         <button type="button" className="btn" onClick={() => move(step)} aria-label="More">+</button>

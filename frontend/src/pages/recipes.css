@@ -95,3 +95,21 @@ section > .section-head { margin: var(--space-5) 0 var(--space-3); }
 .readings summary { cursor: pointer; color: var(--text-muted); }
 .readings ul { margin: var(--space-1) 0 var(--space-2); }
 .readings-unclear { margin-bottom: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--warning); border-radius: var(--radius); }
+
+/* Always in view at the bottom of the recipe. The sheet's own padding would show through below it. */
+.sheet:has(.sheet-actions) { padding-bottom: 0; }
+.sheet-actions {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) calc(-1 * var(--space-5)) 0;
+  padding: var(--space-3) var(--space-5) calc(var(--space-3) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.sheet-actions .chips { margin-top: 0; justify-content: center; }
+.action-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.action-row .btn-primary, .action-row .btn-secondary { flex: 1; min-height: 48px; }
+.used-up p { margin: 0 0 var(--space-2); }
+.used-up .chips { justify-content: flex-start; }
