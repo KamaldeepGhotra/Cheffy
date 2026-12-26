@@ -8,7 +8,7 @@ from app.auth import User, current_household, current_user, locked_household
 from app.db import get_db
 from app.library import index
 from app.limits import spend
-from app.matching import canonical, is_staple, normalize_ingredient_name, related, resolve_or_create_ingredient
+from app.matching import canonical, normalize_ingredient_name, related, resolve_or_create_ingredient
 from app.models import Household, InventoryItem, MealPlanEntry, Recipe, RecipeIngredient
 from app.recipe_import import draft_line, read_line, read_recipe
 from app.safe_fetch import FetchError, fetch_page
@@ -60,22 +60,23 @@ def _card(match: index.Match) -> RecipeCard:
 def _details(db: Session, recipe: Recipe, household_id: int) -> RecipeOut:
     kitchen = index.read_kitchen(db, household_id)
     names = [ri.ingredient.name for ri in recipe.ingredients]
-    needed = index.needed(names)
+    needed = kitchen.needed(index.different(names))
     missing = [name for key, name in needed if key not in kitchen.on_hand]
     rows = (
         db.query(InventoryItem).options(joinedload(InventoryItem.ingredient)).filter_by(household_id=household_id).all())
     ingredients = []
     for ri, name in zip(recipe.ingredients, names):
         on_hand = canonical(name) in kitchen.on_hand
+        basic = kitchen.basics.include(canonical(name))
         ingredients.append(RecipeIngredientOut(
             ingredient_id=ri.ingredient_id,
             ingredient_name=name,
             quantity=ri.quantity,
             unit=ri.unit,
             raw_text=ri.raw_text,
-            status="have" if on_hand else "staple" if is_staple(name) else "missing",
-            have_only=have_only(rows, Need(name, ri.quantity, ri.unit)),
-            related=[] if on_hand else related(list(kitchen.stock), name),
+            status="basic" if basic else "have" if on_hand else "missing",
+            have_only=None if basic else have_only(rows, Need(name, ri.quantity, ri.unit)),
+            related=[] if on_hand or basic else related(list(kitchen.stock), name),
         ))
     return RecipeOut(
         id=recipe.id,

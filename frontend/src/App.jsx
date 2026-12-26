@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import InventoryPage from './pages/InventoryPage.jsx'
+import GroceriesPage from './pages/GroceriesPage.jsx'
 import RecipesPage from './pages/RecipesPage.jsx'
-import GroceryListPage from './pages/GroceryListPage.jsx'
+import ShoppingPage from './pages/ShoppingPage.jsx'
 import MealPlanPage from './pages/MealPlanPage.jsx'
 import SignInPage from './pages/SignInPage.jsx'
 import JoinKitchen from './components/JoinKitchen.jsx'
@@ -13,9 +13,9 @@ import { startOfWeek } from './week.js'
 
 const TABS = {
   recipes: RecipesPage,
-  inventory: InventoryPage,
-  grocery: GroceryListPage,
-  'meal plan': MealPlanPage,
+  groceries: GroceriesPage,
+  shopping: ShoppingPage,
+  plan: MealPlanPage,
 }
 const TAB_KEYS = Object.keys(TABS)
 const WAKING_AFTER = 3000
@@ -53,7 +53,7 @@ function Starting({ error = null }) {
 }
 
 function Kitchen({ me, email, onMe }) {
-  const [tab, setTab] = useState('recipes')
+  const [tab, setTab] = useState(me.kitchen.has_items ? 'recipes' : 'groceries')
   const [menuOpen, setMenuOpen] = useState(false)
   // null when not joining, { code } from a link, or {} to type one in.
   const [joining, setJoining] = useState(() => (pendingInvite() ? { code: pendingInvite() } : null))
@@ -102,7 +102,7 @@ function Kitchen({ me, email, onMe }) {
       <main className={`page${tab === 'recipes' ? ' page-wide' : ''}`}>
         {error && <div className="banner-error" role="alert"><span>{error}</span></div>}
         {/* A new kitchen is a new page: nothing loaded for the old one may stay on screen. */}
-        <ActivePage key={me.kitchen.id} me={me} weekStart={weekStart} onWeekChange={setWeekStart} />
+        <ActivePage key={me.kitchen.id} me={me} weekStart={weekStart} onWeekChange={setWeekStart} onOpenTab={setTab} />
       </main>
       {menuOpen && (
         <ProfileMenu

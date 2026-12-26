@@ -132,7 +132,7 @@ function Confirm({ code, onJoined, onClose }) {
       )}
       {!shared && me.kitchen.has_items && !deleting && (
         <>
-          <p>Bring your inventory, recipes and meal plan?</p>
+          <p>Bring your groceries, recipes and meal plan?</p>
           <div className="recipe-actions">
             <button type="button" className="btn btn-primary" onClick={() => join(true)} disabled={busy}>{busy ? 'Joining…' : 'Bring them'}</button>
             <button type="button" className="btn" onClick={() => setDeleting(true)} disabled={busy}>Don't bring them</button>
@@ -142,7 +142,7 @@ function Confirm({ code, onJoined, onClose }) {
       )}
       {!shared && me.kitchen.has_items && deleting && (
         <>
-          <p>Your inventory, recipes and meal plan will be deleted. This can't be undone.</p>
+          <p>Your groceries, recipes and meal plan will be deleted. This can't be undone.</p>
           <div className="recipe-actions">
             <button type="button" className="btn btn-danger" onClick={() => join(false)} disabled={busy}>{busy ? 'Joining…' : 'Delete and join'}</button>
             <button type="button" className="btn btn-ghost" onClick={() => setDeleting(false)} disabled={busy}>Go back</button>

@@ -78,10 +78,11 @@ export async function leaveKitchen() {
   return request('/households/leave', { method: 'POST' })
 }
 
+// Leave the amount null for "have it".
 export async function addInventoryItem({ ingredientName, quantity, unit }) {
   return request('/inventory', {
     method: 'POST',
-    body: { ingredient_name: ingredientName, quantity, unit },
+    body: { ingredient_name: ingredientName, quantity, unit: unit ?? '' },
   })
 }
 
@@ -101,6 +102,15 @@ export async function deleteInventoryItem(itemId) {
 // Fields left out are left alone. The row can merge into another one with the same unit.
 export async function updateInventoryItem(itemId, fields) {
   return request(`/inventory/${itemId}`, { method: 'PATCH', body: fields })
+}
+
+// What this kitchen always has: [{ name, on }].
+export async function getBasics() {
+  return request('/basics')
+}
+
+export async function changeBasic(name, on) {
+  return request('/basics', { method: 'PATCH', body: { name, on } })
 }
 
 export async function getMealPlan(weekStart) {

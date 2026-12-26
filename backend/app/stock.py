@@ -1,4 +1,8 @@
 from dataclasses import dataclass, field
+from datetime import datetime
+
+from sqlalchemy import or_
+from sqlalchemy.orm import Session
 
 from app.matching import canonical, covers
 from app.models import InventoryItem
@@ -22,8 +26,13 @@ class Allocation:
     taken: list[tuple[InventoryItem, float]] = field(default_factory=list)
     # Still missing, in the need's unit. Zero when within the 1% that counts as enough.
     short: float = 0.0
-    # Matching stock that can't be compared with the need, like a bag against cups.
+    # Matching stock that can't be compared with the need, like a bag against cups, or whose
+    # amount isn't known.
     unconvertible: list[InventoryItem] = field(default_factory=list)
+
+    @property
+    def unknown(self) -> bool:
+        return any(row.quantity is None for row in self.unconvertible)
 
 
 def allocate(
@@ -49,7 +58,12 @@ def allocate(
             need = allocation.need
             kind = None if need.quantity is None else to_base(need.quantity, need.unit)[0]
             for row, stock_key in stock_keys:
-                if (stock_key == key) != exact or key not in covers(stock_key) or left[id(row)] <= EMPTY:
+                if (stock_key == key) != exact or key not in covers(stock_key):
+                    continue
+                if row.quantity is None:
+                    allocation.unconvertible.append(row)
+                    continue
+                if left[id(row)] <= EMPTY:
                     continue
                 row_kind, available = to_base(left[id(row)], row.unit)
                 if row_kind != kind:
@@ -72,12 +86,46 @@ def allocate(
     return allocations
 
 
+def put_in(
+    db: Session, household_id: int, ingredient_id: int, quantity: float | None, unit: str | None,
+    added_date: datetime | None = None,
+) -> tuple[InventoryItem, bool]:
+    """Add to what is there: one row per ingredient and unit. Returns the row and whether it is new.
+
+    An amount of None means "have it", which says nothing new about an ingredient that is there,
+    and gives way as soon as someone says how much. Does not commit.
+    """
+    rows = db.query(InventoryItem).filter_by(household_id=household_id, ingredient_id=ingredient_id)
+    if quantity is None:
+        unit = None
+        same = rows.first()
+    else:
+        same = rows.filter(or_(InventoryItem.unit == unit, InventoryItem.quantity.is_(None))).first()
+    if same is None:
+        same = InventoryItem(
+            household_id=household_id, ingredient_id=ingredient_id, quantity=quantity, unit=unit)
+        if added_date:
+            same.added_date = added_date
+        db.add(same)
+        db.flush()
+        return same, True
+    if quantity is not None:
+        same.quantity = round((same.quantity or 0) + quantity, 6)
+        same.unit = unit
+    if added_date:
+        same.added_date = min(same.added_date or added_date, added_date)
+    db.flush()
+    return same, False
+
+
 def have_only(rows: list[InventoryItem], need: Need) -> float | None:
     """How much of a need is on hand, in its unit, or None if that is enough or can't be compared."""
     if need.quantity is None:
         return None
     key = canonical(need.name)
     rows = [row for row in rows if key in covers(canonical(row.ingredient.name))]
+    if any(row.quantity is None for row in rows):
+        return None
     kind, wanted = to_base(need.quantity, need.unit)
     amounts = [to_base(row.quantity, row.unit) for row in rows]
     if not amounts or any(row_kind != kind for row_kind, _ in amounts):

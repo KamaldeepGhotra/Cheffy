@@ -1,6 +1,5 @@
 // Who is signed in, kept by Supabase's sign-in package. Nothing else talks to it.
 import { AuthClient } from '@supabase/auth-js'
-import { clearRecents } from './recents.js'
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL
 if (!SUPABASE_URL) throw new Error('Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY, see frontend/.env.example')
@@ -60,7 +59,6 @@ export async function startDemo() {
 }
 
 export async function signOut() {
-  clearRecents()
   // Only this device. Works offline too.
   await client.signOut({ scope: 'local' })
 }

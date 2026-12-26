@@ -126,6 +126,16 @@ def test_bring_adds_matching_stock_together(client, other_client, db_session, co
     assert db_session.query(InventoryItem).count() == 4
 
 
+def test_bring_things_without_an_amount(client, other_client, db_session, code):
+    add_stock(db_session, HOME, "egg", None, None)
+    add_stock(db_session, HOME, "rice", 1, "cup")
+    add_stock(db_session, OTHER, "egg", 3)
+    add_stock(db_session, OTHER, "rice", None, None)
+    add_stock(db_session, OTHER, "milk", None, None)
+    join(other_client, code, bring_items=True)
+    assert [row[:3] for row in stock(client)] == [("egg", 3, "each"), ("milk", None, None), ("rice", 1, "cup")]
+
+
 def test_bring_keeps_both_versions_of_an_edited_library_recipe(client, other_client, db_session, code):
     original = add_recipe(db_session, "Original")
     add_recipe(db_session, "Kam's version", HOME, copied_from_id=original)

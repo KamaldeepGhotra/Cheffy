@@ -48,7 +48,7 @@ function Details({ recipe }) {
       <p className="muted">{matchText(recipe)}</p>
       <Ingredients title="Missing" items={withStatus('missing')} />
       <Ingredients title="You have" items={withStatus('have')} />
-      <Ingredients title="Basics to check" items={withStatus('staple')} />
+      <Ingredients title="Basics" items={withStatus('basic')} />
       <h4>How to make it</h4>
       <ol className="recipe-steps">
         {stepTexts(recipe.steps).map((step, index) => <li key={index}>{step}</li>)}

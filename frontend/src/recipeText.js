@@ -1,3 +1,5 @@
+import { amountText } from './units.js'
+
 export const KINDS = { meal: 'Meal', side: 'Side or sauce', bread: 'Bread', dessert: 'Dessert', drink: 'Drink' }
 
 export function missingText(names) {
@@ -12,14 +14,9 @@ export function matchText({ needed, missing }) {
   return `You have ${needed - missing.length} of ${needed}. ${missingText(missing)}`
 }
 
-function amount(quantity, unit) {
-  const number = Number(quantity.toFixed(2))
-  return unit === 'each' ? `${number}` : `${number} ${unit}`
-}
-
 // For an ingredient that is on hand, but less of it than the recipe asks for.
 export function shortText({ quantity, unit, have_only: have }) {
-  return have == null ? null : `Needs ${amount(quantity, unit)}, you have ${amount(have, unit)}`
+  return have == null ? null : `Needs ${amountText(quantity, unit)}, you have ${amountText(have, unit)}`
 }
 
 function timeText(minutes) {

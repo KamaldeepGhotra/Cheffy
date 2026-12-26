@@ -15,6 +15,8 @@ class Household(Base):
     invite_code = Column(String(6), unique=True, nullable=False)
     is_demo = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    # What this kitchen always has, by name. Null until someone changes the usual list.
+    basics = Column(JSON(none_as_null=True), nullable=True)
 
 
 class Profile(Base):
@@ -42,8 +44,9 @@ class InventoryItem(Base):
     id = Column(Integer, primary_key=True, index=True)
     ingredient_id = Column(Integer, ForeignKey("ingredients.id"), nullable=False)
     household_id = Column(Integer, ForeignKey("households.id"), nullable=False, index=True)
-    quantity = Column(Float, nullable=False)
-    unit = Column(String, nullable=False)
+    # Both null when someone has it but didn't say how much. That row is then the only one.
+    quantity = Column(Float, nullable=True)
+    unit = Column(String, nullable=True)
     added_date = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     ingredient = relationship("Ingredient")

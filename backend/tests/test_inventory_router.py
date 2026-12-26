@@ -151,10 +151,35 @@ def test_patch_bad_bodies_are_422_and_unknown_id_is_404(client):
     item_id = add(client, "milk", 1, "l").json()["id"]
 
     assert client.patch(f"/inventory/{item_id}", json={}).status_code == 422
-    assert client.patch(f"/inventory/{item_id}", json={"quantity": None}).status_code == 422
     assert client.patch("/inventory/999", json={"quantity": 2}).status_code == 404
 
 
 def test_blank_name_is_422(client):
     assert add(client, "  ", 1, "l").status_code == 422
     assert stock(client) == []
+
+
+def amounts(client):
+    return sorted((item["ingredient_name"], item["quantity"], item["unit"]) for item in stock(client))
+
+
+def test_amount_can_be_left_out(client):
+    response = client.post("/inventory", json={"ingredient_name": "rice"})
+    assert response.status_code == 201
+    assert (response.json()["quantity"], response.json()["unit"]) == (None, None)
+    # Saying it again changes nothing, and saying how much replaces "have it".
+    assert client.post("/inventory", json={"ingredient_name": "rice"}).status_code == 200
+    assert add(client, "rice", 2, "lb").status_code == 200
+    assert amounts(client) == [("rice", 2, "lb")]
+    # Having it says nothing new about something with an amount.
+    assert client.post("/inventory", json={"ingredient_name": "rice"}).json()["quantity"] == 2
+    assert amounts(client) == [("rice", 2, "lb")]
+
+
+def test_amount_can_be_forgotten_and_set_again(client):
+    item_id = add(client, "rice", 2, "lb").json()["id"]
+    add(client, "rice", 1, "bag")
+    add(client, "milk", 1, "l")
+    assert client.patch(f"/inventory/{item_id}", json={"quantity": None}).json()["quantity"] is None
+    assert amounts(client) == [("milk", 1, "l"), ("rice", None, None)]
+    assert client.patch(f"/inventory/{item_id}", json={"quantity": 3, "unit": "cups"}).json()["unit"] == "cup"

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { addInventoryItem, getWeekGroceryList } from '../api.js'
 import WeekNav from '../components/WeekNav.jsx'
 import { startOfWeek, toISODate } from '../week.js'
-import './grocery.css'
+import './shopping.css'
 
 
 function formatQuantity(quantity) {
@@ -47,7 +47,7 @@ function GroceryRow({ line, checked, busy, onBuy }) {
   )
 }
 
-export default function GroceryListPage({ weekStart, onWeekChange }) {
+export default function ShoppingPage({ weekStart, onWeekChange }) {
   const [list, setList] = useState(null)
   const [loadError, setLoadError] = useState(null)
   const [actionError, setActionError] = useState(null)
@@ -93,9 +93,8 @@ export default function GroceryListPage({ weekStart, onWeekChange }) {
     try {
       await addInventoryItem({
         ingredientName: line.ingredient_name,
-        // "Parsley to serve" has no amount, so one of it goes into the kitchen.
-        quantity: line.needed ?? 1,
-        unit: line.unit ?? 'each',
+        quantity: line.needed,
+        unit: line.unit,
       })
     } catch (err) {
       setList((prev) => ({
@@ -120,7 +119,7 @@ export default function GroceryListPage({ weekStart, onWeekChange }) {
 
   return (
     <div>
-      <h2>Grocery List</h2>
+      <h2>Shopping</h2>
       {/* Locked while checking things off, so a failed line can't be put back on another week. */}
       <fieldset className="week-lock" disabled={buyingAll || busyKeys.size > 0}>
         <WeekNav weekStart={weekStart} onChange={onWeekChange} />
@@ -195,7 +194,7 @@ export default function GroceryListPage({ weekStart, onWeekChange }) {
               {showCheck ? 'Hide' : 'Show'}
             </button>
           </div>
-          <p className="muted">Basics like salt and oil that aren't in your inventory.</p>
+          <p className="muted">Your basics, in case one ran out.</p>
           {showCheck && (
             <ul>
               {list.check.map((line) => (

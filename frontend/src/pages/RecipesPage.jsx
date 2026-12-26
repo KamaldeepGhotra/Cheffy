@@ -110,14 +110,17 @@ function LoadingCards() {
   )
 }
 
-function Home({ home, onOpen }) {
+function Home({ home, onOpen, onAddGroceries }) {
   const { starter, mine } = home
   return (
     <>
       {starter.length > 0 && (
         <section>
+          <div className="empty">
+            <p>Add the groceries you have to see what you can cook right now.</p>
+            <button type="button" className="btn btn-primary" onClick={onAddGroceries}>Add groceries</button>
+          </div>
           <div className="section-head"><h3>A few to start with</h3></div>
-          <p className="muted section-note">Add the groceries you have to see what you can cook right now.</p>
           <Cards recipes={starter} onOpen={onOpen} />
         </section>
       )}
@@ -132,7 +135,7 @@ function Home({ home, onOpen }) {
   )
 }
 
-export default function RecipesPage({ weekStart }) {
+export default function RecipesPage({ weekStart, onOpenTab }) {
   const [home, setHome] = useState(null)
   const [homeError, setHomeError] = useState(null)
   const [query, setQuery] = useState('')
@@ -344,7 +347,7 @@ export default function RecipesPage({ weekStart }) {
       ) : (
         <>
           {!home && !homeError && <LoadingCards />}
-          {home && <Home home={home} onOpen={setOpen} />}
+          {home && <Home home={home} onOpen={setOpen} onAddGroceries={() => onOpenTab('groceries')} />}
         </>
       )}
 

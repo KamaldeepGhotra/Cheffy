@@ -13,7 +13,7 @@ function toNumber(token) {
 
 // "2 lb chicken breast" -> { quantity: 2, unit: 'lb', name: 'chicken breast', unitRecognized: true }
 // "1 1/2 cups rice"      -> { quantity: 1.5, unit: 'cup', name: 'rice', unitRecognized: true }
-// "eggs"                 -> { quantity: 1, unit: 'each', name: 'eggs', unitRecognized: true }
+// "eggs"                 -> { quantity: null, unit: null, name: 'eggs', unitRecognized: true }
 // "2 sacks flour"        -> { quantity: 2, unit: 'each', name: 'sacks flour', unitRecognized: false }
 export function parseInventoryInput(text) {
   const tokens = text.trim().split(/\s+/).filter(Boolean)
@@ -25,7 +25,7 @@ export function parseInventoryInput(text) {
     tokens.splice(0, 1, glued[1], glued[2])
   }
 
-  let quantity = 1
+  let quantity = null
   let quantityGiven = false
 
   if (NUMBER.test(tokens[0])) {
@@ -36,7 +36,7 @@ export function parseInventoryInput(text) {
     }
   }
 
-  let unit = DEFAULT_UNIT
+  let unit = quantityGiven ? DEFAULT_UNIT : null
   let unitRecognized = true
   if (quantityGiven && tokens.length) {
     const normalized = normalizeUnit(tokens[0])
@@ -52,7 +52,7 @@ export function parseInventoryInput(text) {
   if (tokens[0]?.toLowerCase() === 'of') tokens.shift()
 
   const name = tokens.join(' ').trim()
-  if (!name || Number.isNaN(quantity) || quantity <= 0) return null
+  if (!name || (quantityGiven && !(quantity > 0))) return null
 
   return { quantity, unit, name, unitRecognized }
 }

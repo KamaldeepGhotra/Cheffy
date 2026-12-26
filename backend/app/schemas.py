@@ -10,17 +10,21 @@ RecipeKind = Literal["meal", "side", "bread", "dessert", "drink"]
 class IngredientMatch(BaseModel):
     id: int
     name: str
-    score: float
+
+    class Config:
+        from_attributes = True
 
 
 class InventoryItemCreate(BaseModel):
     ingredient_name: str
-    quantity: float = Field(gt=0)
-    unit: str
+    # Left out when someone just has it and didn't say how much.
+    quantity: float | None = Field(default=None, gt=0)
+    unit: str = ""
 
 
 class InventoryItemUpdate(BaseModel):
-    quantity: float = Field(default=None, gt=0)
+    # Null means "have it, amount not known".
+    quantity: float | None = Field(default=None, gt=0)
     unit: str = None
 
     @model_validator(mode="after")
@@ -34,8 +38,9 @@ class InventoryItemOut(BaseModel):
     id: int
     ingredient_id: int
     ingredient_name: str
-    quantity: float
-    unit: str
+    # Both null when the amount isn't known.
+    quantity: float | None
+    unit: str | None
     added_date: datetime
 
     class Config:
@@ -52,7 +57,7 @@ class RecipeCard(BaseModel):
     servings_estimated: bool
     calories: float | None
     protein: float | None
-    # What isn't in the kitchen, without staples like salt and oil.
+    # What isn't in the kitchen, without the kitchen's basics.
     missing: list[str]
     needed: int
     percent: int
@@ -82,7 +87,7 @@ class RecipeIngredientOut(BaseModel):
     quantity: float | None
     unit: str | None
     raw_text: str
-    status: Literal["have", "missing", "staple"]
+    status: Literal["have", "missing", "basic"]
     # How much is on hand, in this line's unit, when that is less than the recipe asks for.
     # Null when there is enough, or when the two can't be compared.
     have_only: float | None
@@ -169,6 +174,16 @@ class RecipeSave(BaseModel):
     carbs: float | None = Field(default=None, ge=0)
 
 
+class BasicOut(BaseModel):
+    name: str
+    on: bool
+
+
+class BasicUpdate(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
+    on: bool
+
+
 class StockNote(BaseModel):
     name: str
     quantity: float
@@ -189,7 +204,7 @@ class GroceryLine(BaseModel):
 class GroceryListResponse(BaseModel):
     have: list[GroceryLine]
     need: list[GroceryLine]
-    # Staples like salt and oil that aren't in inventory: probably there, just not tracked.
+    # The kitchen's basics: probably there, just not tracked.
     check: list[GroceryLine]
 
 

@@ -1,0 +1,48 @@
+.suggestions { margin-top: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.suggestions li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.suggestions li:last-child { border-bottom: 0; }
+.suggestions li:hover, .suggestions li[aria-selected="true"] { background: var(--surface-muted); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+
+.item-controls { display: inline-flex; align-items: center; }
+.amount {
+  min-height: var(--tap);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-muted);
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.amount:hover { color: var(--text); }
+.amount:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.grocery { flex-wrap: wrap; }
+.amount-editor { flex: 1 0 100%; padding: var(--space-2) 0 var(--space-4); }
+.stepper { display: flex; gap: var(--space-2); }
+.stepper input { width: 6rem; text-align: center; }
+.stepper .btn { font-size: var(--text-lg); }
+
+.add-box .warn { margin: var(--space-2) 0 0; color: var(--warning); }
+/* Keeps its height, so the list below doesn't jump when a message comes or goes. */
+.status { min-height: 2rem; margin: 0; display: flex; align-items: center; color: var(--success); }
+.status .amount, .basics-line .amount { min-height: 0; padding: 0; }
+.status .amount { margin-left: var(--space-2); }
+.basics-line { margin: 0; }
+.basics-add { margin-top: var(--space-4); }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+.added-bar { position: sticky; bottom: var(--space-4); z-index: 5; margin-top: var(--space-5); }
+.added-bar .btn { width: 100%; min-height: 52px; box-shadow: var(--shadow); }
+@media (max-width: 639px) { .added-bar { bottom: calc(max(var(--space-3), env(safe-area-inset-bottom)) + 60px); } }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

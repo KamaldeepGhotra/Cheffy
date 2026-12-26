@@ -165,3 +165,14 @@ def test_demo_visitors_arriving_together(pg):
     pg.rollback()
     assert {profile.id for profile in pg.query(Profile)} == {"one", "two", "three"}
     assert pg.query(Household).count() == 3
+
+
+def test_two_people_changing_basics_both_count(pg):
+    make_kitchen(pg, "kam", "sam")
+    names = ["butter", "olive oil", "garlic", "soy sauce", "rice", "honey"]
+    answers = together(*[
+        lambda c=sign_in(("kam", "sam")[i % 2]), n=name: c.patch("/basics", json={"name": n, "on": True})
+        for i, name in enumerate(names)])
+    assert {answer.status_code for answer in answers} == {200}
+    on = {basic["name"] for basic in sign_in("kam").get("/basics").json() if basic["on"]}
+    assert on.issuperset(names)

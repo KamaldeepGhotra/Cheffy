@@ -14,9 +14,9 @@ describe('parseInventoryInput', () => {
     expect(parseInventoryInput('4 Tablespoons butter').unit).toBe('tbsp')
   })
 
-  it('defaults to 1 each when only a name is given', () => {
+  it('makes up no amount when only a name is given', () => {
     expect(parseInventoryInput('eggs')).toEqual({
-      quantity: 1, unit: 'each', name: 'eggs', unitRecognized: true,
+      quantity: null, unit: null, name: 'eggs', unitRecognized: true,
     })
   })
 
@@ -49,7 +49,7 @@ describe('parseInventoryInput', () => {
 
   it('leaves a number glued to a non-unit alone', () => {
     expect(parseInventoryInput('7up')).toEqual({
-      quantity: 1, unit: 'each', name: '7up', unitRecognized: true,
+      quantity: null, unit: null, name: '7up', unitRecognized: true,
     })
   })
 
@@ -69,7 +69,7 @@ describe('parseInventoryItems', () => {
   it('splits comma separated items and keeps each raw segment', () => {
     const { items, invalid } = parseInventoryItems('2 lb chicken, 12 eggs, cilantro')
     expect(items.map((i) => [i.name, i.quantity, i.unit])).toEqual([
-      ['chicken', 2, 'lb'], ['eggs', 12, 'each'], ['cilantro', 1, 'each'],
+      ['chicken', 2, 'lb'], ['eggs', 12, 'each'], ['cilantro', null, null],
     ])
     expect(items.map((i) => i.raw)).toEqual(['2 lb chicken', '12 eggs', 'cilantro'])
     expect(invalid).toEqual([])

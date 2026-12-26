@@ -4,9 +4,10 @@ from datetime import date
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session, joinedload
 from app.auth import current_household
+from app.basics import read_basics
 from app.db import get_db
 from app.ingredient_rules import WATER
-from app.matching import canonical, is_staple
+from app.matching import canonical
 from app.models import Household, InventoryItem, MealPlanEntry, Recipe
 from app.schemas import GroceryListResponse, GroceryLine, StockNote
 from app.stock import Need, allocate
@@ -71,17 +72,18 @@ def _build_list(
         .order_by(InventoryItem.added_date, InventoryItem.id)
         .all()
     )
+    basics = read_basics(db.get(Household, household_id))
     left: dict[int, float] = {}
     allocate(items, [line.need() for line in _lines(db, reserved_servings or {})], left)
 
     lines = _lines(db, servings_by_recipe)
     result = GroceryListResponse(have=[], need=[], check=[])
     for line, got in zip(lines, allocate(items, [line.need() for line in lines], left)):
-        enough = not got.short if line.amount is not None else bool(got.unconvertible)
-        if enough:
-            group = result.have
-        elif is_staple(line.name) and not got.taken:
+        enough = got.unknown or (not got.short if line.amount is not None else bool(got.unconvertible))
+        if basics.include(canonical(line.name)):
             group = result.check
+        elif enough:
+            group = result.have
         else:
             group = result.need
         needed = got.need.quantity if enough else got.short
@@ -94,7 +96,7 @@ def _build_list(
             recipes=line.recipes,
             also_have=[
                 StockNote(name=item.ingredient.name, quantity=item.quantity, unit=item.unit)
-                for item in got.unconvertible
+                for item in got.unconvertible if item.quantity is not None
             ] if line.amount is not None else [],
         ))
     return result

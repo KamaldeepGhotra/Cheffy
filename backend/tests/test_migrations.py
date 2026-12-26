@@ -104,6 +104,22 @@ def test_accounts_migration_keeps_everything(tmp_path):
     assert db.execute("PRAGMA foreign_key_check").fetchall() == []
 
 
+def test_groceries_migration_keeps_amounts(tmp_path):
+    db_path = tmp_path / "old.db"
+    alembic(db_path, "upgrade", "0002")
+    db = sqlite3.connect(db_path)
+    db.executescript(BEFORE_ACCOUNTS)
+    db.close()
+    alembic(db_path, "upgrade", "0003")
+    db = sqlite3.connect(db_path)
+    before = db.execute("SELECT * FROM inventory_items ORDER BY id").fetchall()
+    db.close()
+    alembic(db_path, "upgrade", "head")
+    db = sqlite3.connect(db_path)
+    assert db.execute("SELECT * FROM inventory_items ORDER BY id").fetchall() == before
+    assert db.execute("SELECT DISTINCT basics FROM households").fetchall() == [(None,)]
+
+
 def test_empty_database_gets_no_kitchens(tmp_path):
     db_path = tmp_path / "new.db"
     alembic(db_path, "upgrade", "head")

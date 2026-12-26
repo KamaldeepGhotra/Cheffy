@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Household, InventoryItem, MealPlanEntry, Profile, Recipe, RecipeIngredient
 from app.schemas import KitchenOut, MemberOut, MeOut
+from app.stock import put_in
 
 # Without 0/O and 1/I/L, which people misread.
 CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -105,15 +106,9 @@ def _lock_both(db: Session, profile: Profile, code: str) -> tuple[int, int]:
 
 
 def _bring(db: Session, old_id: int, new_id: int) -> None:
-    there = {(item.ingredient_id, item.unit): item for item in db.query(InventoryItem).filter_by(household_id=new_id)}
     for item in db.query(InventoryItem).filter_by(household_id=old_id).all():
-        same = there.get((item.ingredient_id, item.unit))
-        if same:
-            same.quantity += item.quantity
-            same.added_date = min((date for date in (same.added_date, item.added_date) if date), default=None)
-            db.delete(item)
-        else:
-            item.household_id = new_id
+        put_in(db, new_id, item.ingredient_id, item.quantity, item.unit, item.added_date)
+        db.delete(item)
     # Recipes keep their ids, so meals and copied_from_id still point at the right ones.
     db.query(Recipe).filter_by(household_id=old_id).update({"household_id": new_id})
     db.query(MealPlanEntry).filter_by(household_id=old_id).update({"household_id": new_id})

@@ -312,7 +312,7 @@ def names(lines):
     return [line["ingredient_name"] for line in lines]
 
 
-def test_staples_are_only_bought_when_tracked_and_short(client, db_session):
+def test_basics_are_never_bought(client, db_session):
     seed_meal(
         db_session,
         [("olive oil", 2, "tbsp"), ("flour", 500, "g"), ("salt", 1, "tsp"), ("ground cumin", 1, "tsp"),
@@ -320,9 +320,16 @@ def test_staples_are_only_bought_when_tracked_and_short(client, db_session):
         on_hand=[("flour", 200, "g"), ("salt", 1, "box")],
     )
     body = grocery(client)
-    assert names(body["need"]) == ["flour", "rice"]
-    assert names(body["check"]) == ["olive oil", "salt", "ground cumin"]
+    assert names(body["need"]) == ["olive oil", "rice"]
+    assert names(body["check"]) == ["flour", "salt", "ground cumin"]
     assert body["have"] == []
+
+
+def test_having_an_unknown_amount_is_enough(client, db_session):
+    seed_meal(db_session, [("rice", 2, "cup"), ("parsley", None, None)], on_hand=[("rice", None, None), ("parsley", None, None)])
+    body = grocery(client)
+    assert (names(body["have"]), body["need"]) == (["rice", "parsley"], [])
+    assert body["have"][0]["also_have"] == []
 
 
 def test_line_without_an_amount(client, db_session):

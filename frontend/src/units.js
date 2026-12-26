@@ -26,6 +26,14 @@ const ALIAS_TO_UNIT = Object.fromEntries(
 export const UNITS = Object.keys(UNIT_ALIASES)
 export const DEFAULT_UNIT = 'each'
 
+export function roundAmount(quantity) {
+  return Number(quantity.toFixed(2))
+}
+
+export function amountText(quantity, unit) {
+  return unit === DEFAULT_UNIT ? `${roundAmount(quantity)}` : `${roundAmount(quantity)} ${unit}`
+}
+
 export function normalizeUnit(token) {
   if (!token) return null
   return ALIAS_TO_UNIT[token.toLowerCase().replace(/\.$/, '')] ?? null

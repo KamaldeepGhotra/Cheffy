@@ -54,7 +54,7 @@ ALIASES = {
     "ground cayenne pepper": "cayenne pepper", "whole clove": "clove", "red chili powder": "chili powder",
     "green chili pepper": "green chili", "red chili pepper": "red chili",
     "chili": "chili pepper", "chicken bouillon": "chicken bouillon cube", "tomato puree": "tomato purée",
-    "ice cube": "ice", "superfine sugar": "sugar", "bleached flour": "flour", "ap flour": "flour",
+    "chicken breast half": "chicken breast", "ice cube": "ice", "superfine sugar": "sugar", "bleached flour": "flour", "ap flour": "flour",
     "plain yogurt": "yogurt", "red chili flake": "red pepper flake", "chili flake": "red pepper flake",
     "crushed red pepper flake": "red pepper flake", "grated parmesan": "parmesan", "sweet corn": "corn",
     "oat flake": "rolled oat", "ground garlic": "garlic powder", "soured cream": "sour cream", "ginger root": "ginger", "celery stick": "celery", "head cabbage": "cabbage",
@@ -117,14 +117,28 @@ GIVES = {
     "lime": ["lime juice", "lime zest", "lime wedge"],
     "orange": ["orange juice", "orange zest"],
     "egg": ["egg yolk", "egg white"],
+    "olive oil": ["oil"],
+    "vegetable oil": ["oil"],
+    "canola oil": ["oil"],
+    "sunflower oil": ["oil"],
 }
 
-# Assumed to be in any kitchen: they never count as missing. Fresh herbs are not staples; dried ones are.
-STAPLES = frozenset(
-    ["salt", "black pepper", "white pepper", "water", "oil", "olive oil", "vegetable oil", "canola oil",
-     "sunflower oil", "corn oil", "sugar", "flour", "baking powder", "baking soda", "cornstarch", "vinegar",
-     "white vinegar", "ice", "seasoning", "spice", "herb", "bay leaf", "nonstick cooking spray", "cooking spray"]
-)
+# Things most kitchens always have, by the name people switch them on and off with. Dried herbs
+# and spices are worked out from the two lists below; fresh herbs are not basics.
+HERBS_AND_SPICES = "dried herbs and spices"
+BASICS = {
+    "salt and pepper": ["salt", "black pepper", "white pepper", "seasoning"],
+    "cooking oil": [
+        "oil", "vegetable oil", "canola oil", "sunflower oil", "corn oil", "nonstick cooking spray", "cooking spray"],
+    "sugar": ["sugar"],
+    "flour": ["flour"],
+    "baking powder and soda": ["baking powder", "baking soda"],
+    "cornstarch": ["cornstarch"],
+    "vinegar": ["vinegar", "white vinegar"],
+    HERBS_AND_SPICES: ["spice", "herb", "bay leaf"],
+}
+# Offered as basics too, but off until someone turns them on.
+MORE_BASICS = ("butter", "olive oil", "garlic", "soy sauce")
 SPICES = frozenset(
     ["allspice", "cardamom", "cayenne", "cayenne pepper", "chili flake", "chili powder", "cinnamon", "cinnamon stick", "clove",
      "coriander", "coriander seed", "cumin", "cumin seed", "curry powder", "garam masala", "garlic powder",
@@ -134,5 +148,5 @@ SPICES = frozenset(
 DRIED_HERBS = frozenset(
     ["basil", "dill", "marjoram", "mint", "oregano", "parsley", "rosemary", "sage", "tarragon", "thyme", "cilantro"]
 )
-# Comes out of the tap, so it is never on a shopping list.
+# Comes out of the tap, so it is always there and never on a shopping list.
 WATER = "water"

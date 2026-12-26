@@ -148,6 +148,13 @@ describe('weekly loop endpoints', () => {
     ])
   })
 
+  it('sends no amount when none was given', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(respond(201, { id: 1 }))
+    vi.stubGlobal('fetch', fetchMock)
+    await addInventoryItem({ ingredientName: 'eggs', quantity: null, unit: null })
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ ingredient_name: 'eggs', quantity: null, unit: '' })
+  })
+
   it('patches an inventory amount', async () => {
     const fetchMock = stub()
     await updateInventoryItem(3, { quantity: 2, unit: 'lb' })

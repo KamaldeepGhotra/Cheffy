@@ -7,14 +7,16 @@ from sqlalchemy import func, or_, text
 from sqlalchemy.orm import Query, Session
 from app.ingredient_rules import (
     ALIASES,
+    BASICS,
     DRIED_HERBS,
     FAMILIES,
     GIVES,
+    HERBS_AND_SPICES,
     NAMED_CHEESES,
     QUALIFIERS,
     SPELLINGS,
     SPICES,
-    STAPLES,
+    WATER,
 )
 from app.models import Ingredient, InventoryItem, Recipe, RecipeIngredient
 
@@ -131,12 +133,26 @@ def satisfies(stock: str, needed: str) -> bool:
     return canonical(needed) in covers(canonical(stock))
 
 
-def is_staple(name: str) -> bool:
-    key = canonical(name)
-    if key in STAPLES or key in SPICES:
-        return True
+_BASIC_OF = {key: basic for basic, keys in BASICS.items() for key in keys} | dict.fromkeys((WATER, "ice"), WATER)
+
+
+@lru_cache(maxsize=20_000)
+def basic_of(key: str) -> str | None:
+    """Which basic a canonical name belongs to: "salt and pepper", or "water" for what is always there."""
+    if key in SPICES:
+        return HERBS_AND_SPICES
+    if key in _BASIC_OF:
+        return _BASIC_OF[key]
     first, _, rest = key.partition(" ")
-    return first in ("ground", "dried", "dry") and (rest in SPICES or rest in DRIED_HERBS or rest in STAPLES)
+    if first in ("ground", "dried", "dry"):
+        return HERBS_AND_SPICES if rest in SPICES or rest in DRIED_HERBS else _BASIC_OF.get(rest)
+    return None
+
+
+def is_staple(name: str) -> bool:
+    """Whether most kitchens have it. For building the library; the app asks each kitchen's own basics."""
+    key = canonical(name)
+    return key == "olive oil" or basic_of(key) is not None
 
 
 def related(stock_names: list[str], needed: str) -> list[str]:
@@ -191,6 +207,36 @@ def find_ingredient_matches(
     db: Session, name: str, household_id: int, limit: int = 5
 ) -> list[tuple[Ingredient, float]]:
     return rank_by_name(known_ingredients(db, household_id), name)[:limit]
+
+
+def suggest_ingredients(db: Session, typed: str, household_id: int, limit: int) -> list[Ingredient]:
+    """Names for someone who is still typing: those that start that way first, common ones before rare."""
+    wanted = " ".join(typed.lower().split())
+    if not wanted:
+        return []
+    uses = dict(
+        db.query(RecipeIngredient.ingredient_id, func.count())
+        .join(Recipe, RecipeIngredient.recipe_id == Recipe.id)
+        .filter(Recipe.household_id.is_(None))
+        .group_by(RecipeIngredient.ingredient_id)
+    )
+    known = known_ingredients(db, household_id).all()
+    starts, inside = [], []
+    for ingredient in known:
+        if ingredient.name.startswith(wanted):
+            starts.append(ingredient)
+        elif f" {wanted}" in ingredient.name:
+            inside.append(ingredient)
+    for group in (starts, inside):
+        group.sort(key=lambda ingredient: (-uses.get(ingredient.id, 0), ingredient.name))
+    # Nothing contains it, so it is probably a typo.
+    found = starts + inside or [match for match, score in rank_by_name(known, typed) if score >= 60]
+
+    # "Fresh parsley" is no use next to "parsley".
+    different: dict[str, Ingredient] = {}
+    for ingredient in found:
+        different.setdefault(canonical(ingredient.name), ingredient)
+    return list(different.values())[:limit]
 
 
 def resolve_or_create_ingredient(

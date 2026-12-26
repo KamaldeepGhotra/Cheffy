@@ -13,8 +13,9 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
-from app.matching import canonical, covers, is_staple, normalize_ingredient_name
-from app.models import Ingredient, InventoryItem, Recipe, RecipeIngredient
+from app.basics import Basics, read_basics
+from app.matching import canonical, covers, normalize_ingredient_name
+from app.models import Household, Ingredient, InventoryItem, Recipe, RecipeIngredient
 
 HIGH_PROTEIN = 25  # grams a serving, at least
 LOWER_CALORIE = 500  # a serving, at most
@@ -40,7 +41,7 @@ class Entry:
     servings_estimated: bool
     calories: float | None
     protein: float | None
-    needed: tuple[tuple[str, str], ...]  # (canonical, shown) names, without staples
+    ingredients: tuple[tuple[str, str], ...]  # (canonical, shown) names
     title_words: tuple[str, ...]
     words: tuple[str, ...]  # title and ingredients
     dish: str | None  # the same for recipes that are nearly the same dish
@@ -54,13 +55,10 @@ def percent(needed: int, missing: int) -> int:
 @dataclass(frozen=True, slots=True)
 class Match:
     entry: Entry
+    needed: int  # how many ingredients, without the kitchen's basics
     missing: tuple[str, ...]
     uses: int  # how many things from the kitchen it uses
     similar: list["Match"] = field(default_factory=list, compare=False)
-
-    @property
-    def needed(self) -> int:
-        return len(self.entry.needed)
 
     @property
     def percent(self) -> int:
@@ -80,12 +78,18 @@ class Kitchen:
     stock: tuple[str, ...]
     covered: tuple[frozenset[str], ...]
     on_hand: frozenset[str]
+    basics: Basics
+
+    def needed(self, ingredients: tuple[tuple[str, str], ...]) -> list[tuple[str, str]]:
+        return [pair for pair in ingredients if not self.basics.include(pair[0])]
 
     def match(self, entry: Entry) -> Match:
-        keys = {key for key, _ in entry.needed}
+        needed = self.needed(entry.ingredients)
+        keys = {key for key, _ in needed}
         return Match(
             entry,
-            tuple(name for key, name in entry.needed if key not in self.on_hand),
+            len(needed),
+            tuple(name for key, name in needed if key not in self.on_hand),
             sum(not keys.isdisjoint(covered) for covered in self.covered),
         )
 
@@ -99,7 +103,8 @@ def read_kitchen(db: Session, household_id: int) -> Kitchen:
     )
     stock = tuple(name for (name,) in rows)
     covered = tuple(covers(canonical(name)) for name in stock)
-    return Kitchen(stock, covered, frozenset().union(*covered))
+    basics = read_basics(db.get(Household, household_id))
+    return Kitchen(stock, covered, frozenset().union(*covered), basics)
 
 
 def _words(text: str) -> tuple[str, ...]:
@@ -108,11 +113,11 @@ def _words(text: str) -> tuple[str, ...]:
     return tuple(re.sub(r"([^aeiou])y$", r"\1ie", word) for word in singular)
 
 
-def needed(names) -> tuple[tuple[str, str], ...]:
+def different(names) -> tuple[tuple[str, str], ...]:
+    """(canonical, shown) names, with each thing once."""
     found: dict[str, str] = {}
     for name in names:
-        if not is_staple(name):
-            found.setdefault(canonical(name), name)
+        found.setdefault(canonical(name), name)
     return tuple(found.items())
 
 
@@ -140,7 +145,7 @@ def _read(db: Session, *conditions) -> list[Entry]:
         words = dict.fromkeys(title_words)
         for name in names:
             words.update(dict.fromkeys(_words(name)))
-        entries.append(Entry(*row, needed(names), title_words, tuple(words), _DISH_OF.get(key)))
+        entries.append(Entry(*row, different(names), title_words, tuple(words), _DISH_OF.get(key)))
     return entries
 
 

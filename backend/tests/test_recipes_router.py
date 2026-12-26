@@ -51,7 +51,7 @@ def names(cards):
 
 def test_home_groups_by_how_much_is_on_hand(client, db_session):
     stock(db_session, "chicken breast", "rice", "onion")
-    add_recipe(db_session, "Chicken rice", ["chicken", "rice", "salt", "olive oil"])
+    add_recipe(db_session, "Chicken rice", ["chicken", "rice", "salt", "vegetable oil"])
     add_recipe(db_session, "Chicken pilaf", ["chicken", "rice", "onion", "carrot", "celery"])
     add_recipe(db_session, "Chicken soup", ["chicken", "onion", "carrot", "celery"])
     add_recipe(db_session, "Beef stew", ["beef"])
@@ -193,7 +193,7 @@ def test_recipe_details(client, db_session):
     chicken, onion, salt = body["ingredients"]
     assert (chicken["status"], chicken["related"], chicken["raw_text"]) == ("missing", ["chicken thigh"], "1 chicken breast")
     assert (onion["status"], onion["quantity"], onion["unit"]) == ("have", None, None)
-    assert salt["status"] == "staple"
+    assert salt["status"] == "basic"
 
 
 def test_too_little_still_counts_but_says_so(client, db_session):
@@ -215,6 +215,8 @@ def test_too_little_still_counts_but_says_so(client, db_session):
     # Pieces can't be compared with pounds, and "to taste" asks for no amount.
     assert read(4, "each") is None
     assert read(None, None) is None
+    db_session.query(InventoryItem).update({"quantity": None, "unit": None})
+    assert read(2, "lb") is None
 
 
 def test_details_of_another_kitchens_recipe_are_404(client, db_session):
