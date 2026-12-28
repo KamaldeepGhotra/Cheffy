@@ -220,7 +220,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, .btn:focus-vi
   transition: background 180ms ease, box-shadow 180ms ease, transform 120ms ease;
 }
 button.chip { cursor: pointer; }
-button.chip:hover { background: var(--surface); box-shadow: var(--shadow-sm), 0 0 0 1px var(--border); }
+button.chip:hover:not([aria-pressed="true"]) { background: var(--surface); box-shadow: var(--shadow-sm), 0 0 0 1px var(--border); }
 button.chip:active { transform: scale(0.97); }
 .chip:disabled { opacity: 0.55; cursor: default; box-shadow: none; transform: none; }
 .chip .muted { margin-left: var(--space-1); font-weight: 400; }
