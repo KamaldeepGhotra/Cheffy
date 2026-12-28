@@ -7,7 +7,7 @@ from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.models import Ingredient, InventoryItem, MealPlanEntry, Recipe, RecipeIngredient
+from app.models import Ingredient, InventoryItem, MealPlanEntry, Recipe, RecipeIngredient, ShoppingItem
 from tests.conftest import HOME, OTHER
 
 WEEK = "2026-09-07"
@@ -23,16 +23,17 @@ def theirs(db_session, two_kitchens):
     item = InventoryItem(ingredient=saffron, household_id=OTHER, quantity=5, unit="g")
     entry = MealPlanEntry(
         household_id=OTHER, week_start=date(2026, 9, 7), recipe=recipe, servings=4, assigned_to_id="olive")
-    db_session.add_all([recipe, item, entry])
+    shopping = ShoppingItem(household_id=OTHER, name="caviar", recipes=[])
+    db_session.add_all([recipe, item, entry, shopping])
     db_session.commit()
-    return {"item": item.id, "recipe": recipe.id, "entry": entry.id}
+    return {"item": item.id, "recipe": recipe.id, "entry": entry.id, "shopping": shopping.id}
 
 
 def everything(db):
     db.expire_all()
     return [
         [{column.name: getattr(row, column.name) for column in model.__table__.columns} for row in db.query(model)]
-        for model in (InventoryItem, Recipe, RecipeIngredient, MealPlanEntry)
+        for model in (InventoryItem, Recipe, RecipeIngredient, MealPlanEntry, ShoppingItem)
     ]
 
 
@@ -69,6 +70,8 @@ CALLS = [
     ("POST", "/meal-plan/{entry}/cook", None),
     ("DELETE", "/meal-plan/{entry}/cook", None),
     ("POST", "/meal-plan/{entry}/used-up", {"item_id": 1}),
+    ("POST", "/shopping/recipes/{recipe}", None),
+    ("DELETE", "/shopping/{shopping}", None),
 ]
 
 
@@ -82,7 +85,7 @@ def test_another_kitchens_row_is_404_and_untouched(client, db_session, theirs, m
 
 def test_every_route_with_an_id_is_covered_above():
     covered = {
-        (method, path.format(item="{item_id}", recipe="{recipe_id}", entry="{entry_id}")) for method, path, _ in CALLS}
+        (method, path.format(item="{item_id}", recipe="{recipe_id}", entry="{entry_id}", shopping="{item_id}")) for method, path, _ in CALLS}
     # An invite code isn't an id: holding one is what lets you see that kitchen's name.
     assert {(m, p) for m, p in routes() if "{" in p and "{code}" not in p} == covered
 
@@ -106,10 +109,18 @@ def test_using_up_another_kitchens_item_is_404(client, db_session, theirs):
     assert everything(db_session) == before
 
 
+def test_buying_and_undoing_never_touch_another_kitchen(client, db_session, theirs):
+    before = everything(db_session)
+    assert client.post("/shopping/buy", json={"item_id": theirs["shopping"]}).status_code == 404
+    undo = {"line": None, "grocery_id": theirs["item"], "added": 5, "was": "new"}
+    assert client.post("/shopping/undo", json=undo).status_code == 404
+    assert everything(db_session) == before
+
+
 def test_lists_never_include_another_kitchens_things(client, other_client, theirs):
     assert client.get("/inventory").json() == []
     assert client.get("/meal-plan", params={"week_start": WEEK}).json() == []
-    assert client.get("/grocery-list", params={"week_start": WEEK}).json() == {"have": [], "need": [], "check": []}
+    assert client.get("/shopping", params={"today": WEEK}).json() == {"items": [], "plan": []}
     assert client.get("/recipes").json() == {"results": [], "total": 0}
     assert client.get("/recipes", params={"q": "secret"}).json()["total"] == 0
     nothing = {"results": [], "total": 0}

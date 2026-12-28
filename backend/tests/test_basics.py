@@ -1,4 +1,5 @@
-from app.ingredient_rules import BASICS
+from app.ingredient_rules import BASICS, HERBS_AND_SPICES
+from app.matching import basic_of, canonical
 from app.models import InventoryItem
 from tests.conftest import HOME
 from tests.test_cooking import seed, stock as rows
@@ -80,3 +81,8 @@ def test_cooking_leaves_unknown_amounts_and_says_so(client, db_session):
     assert client.post(f"/meal-plan/{entry}/cook").json()["check"][0]["name"] == "rice"
     [item] = db_session.query(InventoryItem).filter_by(household_id=HOME)
     assert item.quantity is None
+
+
+def test_dried_spices_are_basics_but_fresh_ones_are_not():
+    assert {basic_of(canonical(name)) for name in ("ground ginger", "mustard seeds", "dried thyme")} == {HERBS_AND_SPICES}
+    assert [basic_of(canonical(name)) for name in ("fresh ginger", "thyme", "mustard")] == [None] * 3

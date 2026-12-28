@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   addMealPlanEntry,
+  addMissingToShopping,
   cookRecipe,
   deleteMealPlanEntry,
   deleteRecipe,
@@ -122,6 +123,7 @@ function Actions({ recipe, onCooked }) {
   // What cooking or planning answered, null before and after undoing it.
   const [cooked, setCooked] = useState(null)
   const [planned, setPlanned] = useState(null)
+  const [listed, setListed] = useState(false)
 
   async function act(change) {
     setError(null)
@@ -150,6 +152,10 @@ function Actions({ recipe, onCooked }) {
     setPlanned({ id: entry.id, label })
     setChoosing(false)
   })
+  const shop = () => act(async () => {
+    await addMissingToShopping(recipe.id)
+    setListed(true)
+  })
   const undoPlan = () => act(async () => {
     await deleteMealPlanEntry(planned.id)
     setPlanned(null)
@@ -171,6 +177,11 @@ function Actions({ recipe, onCooked }) {
         <>
           <div className="action-row">
             <button type="button" className="btn btn-primary" onClick={cook} disabled={busy}>Cook this</button>
+            {recipe.missing.length > 0 && (
+              <button type="button" className="btn btn-secondary" onClick={shop} disabled={busy || listed}>
+                {listed ? 'On your list ✓' : `Add ${recipe.missing.length} to shopping`}
+              </button>
+            )}
           </div>
           {planned ? (
             <div className="action-row" role="status">

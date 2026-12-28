@@ -1,7 +1,7 @@
 import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.routers import basics, grocery, households, ingredients, inventory, me, meal_plan, recipes
+from app.routers import basics, households, ingredients, inventory, me, meal_plan, recipes, shopping
 
 
 # Alembic owns the schema: run `alembic upgrade head` before starting.
@@ -24,7 +24,7 @@ app.include_router(basics.router)
 app.include_router(ingredients.router)
 app.include_router(inventory.router)
 app.include_router(recipes.router)
-app.include_router(grocery.router)
+app.include_router(shopping.router)
 app.include_router(meal_plan.router)
 
 

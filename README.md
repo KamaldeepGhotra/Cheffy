@@ -1,6 +1,6 @@
 # Cheffy
 
-Meal prep for a household: a shared inventory of what is in the kitchen, a library of about 3,000 recipes ranked by what is on hand, a weekly meal plan, and a grocery list that is the recipes you picked minus what you already have.
+Cook with what you have: tap or type the groceries in your kitchen, and a library of about 3,000 recipes is sorted by how much of each one you already have. Cook a recipe right away, or put what it is missing on the shopping list. Planning meals for the week is an extra.
 
 Sign in with Google and you have a kitchen of your own. Share it by sending someone a link, or try the demo without signing in.
 
@@ -58,6 +58,9 @@ The code says "household"; everything people see says "kitchen".
 - Demo kitchens are private to each visitor and deleted after 7 days, when the next demo starts.
 - Reading recipe links is limited to 20 an hour per person, 5 in a demo and 200 overall.
 
+- Each kitchen chooses its basics, the things it always has. They never count as missing (`app/basics.py`).
+- A grocery without an amount means "have it". The app never makes an amount up.
+
 **A database from before accounts** keeps everything when upgraded, in a kitchen with nobody in it. Sign in, choose **Join with a code** in the menu, and enter its code:
 
 ```bash
@@ -78,11 +81,11 @@ Measured on an Apple laptop with 40 items in the kitchen:
 
 | | Measured | Limit |
 |---|---|---|
-| Recipes tab, API response | 10 ms (120 ms the first time) | 200 ms |
+| Recipes tab, API response | 10 ms (180 ms the first time) | 200 ms |
 | Search, API response | 7 ms | 200 ms |
-| Server memory with the library loaded | 118 MB | 200 MB |
+| Server memory with the library loaded | 115 MB | 200 MB |
 | Library file | 1.2 MB | 3 MB |
-| Frontend JavaScript, compressed | 86 KB | 90 KB |
+| Frontend JavaScript, compressed | 89 KB | 90 KB |
 
 ## Things that bite
 
@@ -90,7 +93,7 @@ Measured on an Apple laptop with 40 items in the kitchen:
 - **A database from before migrations needs `alembic stamp 0001` once, before the first upgrade.** Otherwise the upgrade tries to create tables that already exist. Back it up first. This applies to a hosted database too.
 - **Restart the server after loading a new library.** It keeps the recipes in memory.
 - **`uvicorn --reload` has been unreliable here.** If a backend change does not seem to take effect, stop the server fully and start it again before debugging anything else.
-- **A migration that adds a table** must also enable row level security on it, as `0003` does. The Postgres tests check.
+- **A migration that adds a table** must also enable row level security on it, as `0003` and `0005` do. The Postgres tests check.
 
 ## Deploy
 

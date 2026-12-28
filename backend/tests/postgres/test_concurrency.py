@@ -176,3 +176,15 @@ def test_two_people_changing_basics_both_count(pg):
     assert {answer.status_code for answer in answers} == {200}
     on = {basic["name"] for basic in sign_in("kam").get("/basics").json() if basic["on"]}
     assert on.issuperset(names)
+
+
+def test_two_people_tick_off_the_same_thing(pg):
+    make_kitchen(pg, "kam", "sam")
+    egg = Ingredient(name="egg")
+    pg.add(Recipe(name="Omelette", instructions="x", servings=1, ingredients=[RecipeIngredient(ingredient=egg)]))
+    pg.commit()
+    [item] = sign_in("kam").post("/shopping", json=[{"name": "eggs", "quantity": 12}]).json()
+    answers = together(*[
+        lambda c=sign_in(who): c.post("/shopping/buy", json={"item_id": item["id"]}) for who in ("kam", "sam") * 3])
+    assert sorted(answer.status_code for answer in answers) == [200] + [404] * 5
+    assert [row["quantity"] for row in sign_in("kam").get("/inventory").json()] == [12]

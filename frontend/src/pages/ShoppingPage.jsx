@@ -1,232 +1,175 @@
 import { useEffect, useRef, useState } from 'react'
-import { addInventoryItem, getWeekGroceryList } from '../api.js'
-import WeekNav from '../components/WeekNav.jsx'
-import { startOfWeek, toISODate } from '../week.js'
+import { addShopping, buyShopping, deleteShoppingItem, getShopping, undoBuy } from '../api.js'
+import AddBox from '../components/AddBox.jsx'
+import { groceryLabel } from '../groceries.js'
+import { lineKey, shoppingGroups } from '../shoppingList.js'
+import { amountText } from '../units.js'
 import './shopping.css'
 
-
-function formatQuantity(quantity) {
-  return Number.isInteger(quantity) ? quantity : Number(quantity.toFixed(2))
-}
-
-function lineKey(line) {
-  return `${line.ingredient_id}-${line.unit}`
-}
-
 // A lemon can stand in for lemon juice, so say what it is when the names differ.
-function stockText(stock, ingredientName) {
-  const amount = `${formatQuantity(stock.quantity)} ${stock.unit}`
-  return stock.name === ingredientName ? amount : `${amount} ${stock.name}`
+function stockText(stock, name) {
+  const amount = amountText(stock.quantity, stock.unit)
+  return stock.name === name ? amount : `${amount} ${stock.name}`
 }
 
-function GroceryRow({ line, checked, busy, onBuy }) {
+function ShoppingRow({ line, note, ticked = false, onTick, onRemove }) {
+  const name = groceryLabel(line.name)
   return (
     <li className="row grocery-row">
-      <button
-        type="button"
-        className="grocery-check"
-        onClick={onBuy}
-        disabled={busy || checked}
-        aria-label={`Mark ${line.ingredient_name} as bought`}
-      >
-        <span className={checked ? 'tick tick-on' : 'tick'} aria-hidden="true">{checked ? '✓' : ''}</span>
+      <button type="button" className="grocery-check" role="checkbox" aria-checked={ticked} onClick={onTick}>
+        <span className={ticked ? 'tick tick-on' : 'tick'} aria-hidden="true">{ticked ? '✓' : ''}</span>
         <span className="grocery-text">
-          <span className="grocery-name">{line.ingredient_name}</span>
-          {line.recipes.length > 0 && <span className="muted grocery-for">for {line.recipes.join(', ')}</span>}
-          {!checked && line.also_have.length > 0 && (
-            <span className="grocery-note">
-              you have {line.also_have.map((s) => stockText(s, line.ingredient_name)).join(', ')}
-            </span>
+          <span className="grocery-name">{name}</span>
+          {note && <span className="muted grocery-for">{note}</span>}
+          {!ticked && line.also_have?.length > 0 && (
+            <span className="grocery-note">you have {line.also_have.map((s) => stockText(s, line.name)).join(', ')}</span>
           )}
         </span>
       </button>
-      {line.needed !== null && (
-        <span className="muted grocery-qty">{formatQuantity(line.needed)} {line.unit}</span>
-      )}
+      {line.quantity !== null && <span className="muted grocery-qty">{amountText(line.quantity, line.unit)}</span>}
+      {onRemove && <button type="button" className="btn btn-ghost" onClick={onRemove} aria-label={`Remove ${name}`}>×</button>}
     </li>
   )
 }
 
-export default function ShoppingPage({ weekStart, onWeekChange }) {
+export default function ShoppingPage({ onOpenTab }) {
   const [list, setList] = useState(null)
   const [loadError, setLoadError] = useState(null)
-  const [actionError, setActionError] = useState(null)
-  // Several lines can be saving at once; the week stays locked until all of them finish.
-  const [busyKeys, setBusyKeys] = useState(() => new Set())
-  const [buyingAll, setBuyingAll] = useState(false)
-  const [showHave, setShowHave] = useState(false)
-  const [showCheck, setShowCheck] = useState(false)
-
-  const weekKey = toISODate(weekStart)
-  // The week on screen now. A slow answer for a week already left must not land on this one.
-  const shownWeek = useRef(weekKey)
-  shownWeek.current = weekKey
+  const [error, setError] = useState(null)
+  // Lines ticked since this page opened, newest first: { key, line, bought }. `bought` is null while saving.
+  const [done, setDone] = useState([])
+  const [removing, setRemoving] = useState(() => new Set())
+  // Goes up with every load, so a slow answer can't replace a newer one.
+  const latest = useRef(0)
+  const ticks = useRef(0)
 
   async function load() {
+    latest.current += 1
+    const request = latest.current
     setLoadError(null)
     try {
-      const loaded = await getWeekGroceryList({
-        weekStart: weekKey,
-        currentWeek: toISODate(startOfWeek(new Date())),
-      })
-      if (shownWeek.current === weekKey) setList(loaded)
+      const loaded = await getShopping()
+      if (request === latest.current) setList(loaded)
     } catch (err) {
-      if (shownWeek.current === weekKey) setLoadError(err.message)
+      if (request === latest.current) setLoadError(err.message)
     }
   }
 
   useEffect(() => {
-    setList(null)
-    setActionError(null)
     load()
-  }, [weekKey])
+  }, [])
 
-  // Move the line across immediately; a failure puts it back, so a slow network still feels responsive.
-  async function buy(line, group = 'need') {
-    setActionError(null)
-    setBusyKeys((prev) => new Set(prev).add(lineKey(line)))
-    setList((prev) => ({
-      ...prev,
-      [group]: prev[group].filter((l) => lineKey(l) !== lineKey(line)),
-      have: [...prev.have, line],
-    }))
+  async function add(items) {
+    setError(null)
     try {
-      await addInventoryItem({
-        ingredientName: line.ingredient_name,
-        quantity: line.needed,
-        unit: line.unit,
-      })
+      await addShopping(items)
+      await load()
+      return []
     } catch (err) {
-      setList((prev) => ({
-        ...prev,
-        [group]: [line, ...prev[group]],
-        have: prev.have.filter((l) => lineKey(l) !== lineKey(line)),
-      }))
-      setActionError({ message: err.message, retry: () => buy(line, group) })
-    } finally {
-      setBusyKeys((prev) => new Set([...prev].filter((key) => key !== lineKey(line))))
+      setError(err.message)
+      return items
     }
   }
 
-  async function buyEverything() {
-    setBuyingAll(true)
-    // Sequential on purpose: two rows for the same ingredient must merge in order, not race.
-    for (const line of [...list.need]) {
-      await buy(line)
+  // Moves at once and is saved behind it, so a slow connection in a shop doesn't slow ticking.
+  async function tick(line) {
+    ticks.current += 1
+    const key = ticks.current
+    setError(null)
+    setDone((prev) => [{ key, line, bought: null }, ...prev])
+    try {
+      const bought = await buyShopping(line)
+      await load()
+      setDone((prev) => prev.map((one) => (one.key === key ? { ...one, bought } : one)))
+    } catch (err) {
+      setError(err.message)
+      setDone((prev) => prev.filter((one) => one.key !== key))
+      // Someone else may have ticked it off already.
+      load()
     }
-    setBuyingAll(false)
   }
+
+  async function untick({ key, bought }) {
+    if (!bought) return
+    setError(null)
+    setDone((prev) => prev.map((one) => (one.key === key ? { ...one, bought: null } : one)))
+    try {
+      await undoBuy(bought)
+      await load()
+      setDone((prev) => prev.filter((one) => one.key !== key))
+    } catch (err) {
+      setError(err.message)
+      setDone((prev) => prev.map((one) => (one.key === key ? { ...one, bought } : one)))
+    }
+  }
+
+  async function remove(line) {
+    setError(null)
+    setRemoving((prev) => new Set(prev).add(line.id))
+    try {
+      await deleteShoppingItem(line.id)
+    } catch (err) {
+      setError(err.message)
+    }
+    await load()
+    setRemoving((prev) => new Set([...prev].filter((id) => id !== line.id)))
+  }
+
+  // Those still being saved are already shown as done.
+  const saving = new Set(done.filter((one) => !one.bought).map((one) => lineKey(one.line)))
+  const waiting = (line) => !saving.has(lineKey(line)) && !removing.has(line.id)
+  const groups = list && shoppingGroups({ items: list.items.filter(waiting), plan: list.plan.filter(waiting) })
 
   return (
     <div>
       <h2>Shopping</h2>
-      {/* Locked while checking things off, so a failed line can't be put back on another week. */}
-      <fieldset className="week-lock" disabled={buyingAll || busyKeys.size > 0}>
-        <WeekNav weekStart={weekStart} onChange={onWeekChange} />
-      </fieldset>
-
+      <AddBox label="Add to shopping" placeholder="Add anything" onAdd={add} />
+      {error && <div className="banner-error" role="alert"><span>{error}</span></div>}
       {loadError && (
         <div className="banner-error">
           <span>{loadError}</span>
           <button type="button" className="btn" onClick={load}>Retry</button>
         </div>
       )}
-      {actionError && (
-        <div className="banner-error">
-          <span>{actionError.message}</span>
-          <button type="button" className="btn" onClick={actionError.retry}>Retry</button>
+      {list === null && !loadError && (
+        <div className="loading" aria-label="Loading">
+          <span className="skeleton" />
+          <span className="skeleton" />
+          <span className="skeleton" />
         </div>
       )}
-
-      {list === null && !loadError && (
-        <ul aria-label="Loading">
-          <li className="row"><span className="skeleton" /></li>
-          <li className="row"><span className="skeleton" /></li>
-          <li className="row"><span className="skeleton" /></li>
-        </ul>
-      )}
-
-      {list && list.need.length === 0 && list.have.length === 0 && list.check.length === 0 && (
-        <p className="empty">Nothing to buy for this week. Plan some meals on the Recipes tab.</p>
-      )}
-
-      {list && list.need.length > 0 && (
-        <>
-          <div className="section-head">
-            <h3>Need to buy ({list.need.length})</h3>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={buyEverything}
-              disabled={buyingAll || busyKeys.size > 0}
-            >
-              {buyingAll ? 'Adding…' : 'Bought everything'}
-            </button>
+      {groups?.length === 0 && (
+        done.length > 0 ? <p className="empty">That's everything.</p> : (
+          <div className="empty">
+            <p>Nothing to buy. Type it above, or open a recipe and add what's missing.</p>
+            <button type="button" className="btn" onClick={() => onOpenTab('recipes')}>See recipes</button>
           </div>
+        )
+      )}
+      {groups?.map(({ title, lines, isPlan }) => (
+        <section key={title}>
+          <h3>{title}</h3>
           <ul>
-            {list.need.map((line) => (
-              <GroceryRow
+            {lines.map((line) => (
+              <ShoppingRow
                 key={lineKey(line)}
                 line={line}
-                checked={false}
-                busy={busyKeys.has(lineKey(line))}
-                onBuy={() => buy(line)}
+                note={isPlan && `for ${line.recipes.join(', ')}`}
+                onTick={() => tick(line)}
+                onRemove={isPlan ? undefined : () => remove(line)}
               />
             ))}
           </ul>
-        </>
-      )}
-
-      {list && list.need.length === 0 && (list.have.length > 0 || list.check.length > 0) && (
-        <p className="empty">You have everything for these meals.</p>
-      )}
-
-      {list && list.check.length > 0 && (
-        <>
-          <div className="section-head">
-            <h3>Check you have ({list.check.length})</h3>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              aria-expanded={showCheck}
-              onClick={() => setShowCheck(!showCheck)}
-            >
-              {showCheck ? 'Hide' : 'Show'}
-            </button>
-          </div>
-          <p className="muted">Your basics, in case one ran out.</p>
-          {showCheck && (
-            <ul>
-              {list.check.map((line) => (
-                <GroceryRow
-                  key={lineKey(line)}
-                  line={line}
-                  checked={false}
-                  busy={busyKeys.has(lineKey(line)) || buyingAll}
-                  onBuy={() => buy(line, 'check')}
-                />
-              ))}
-            </ul>
-          )}
-        </>
-      )}
-
-      {list && list.have.length > 0 && (
-        <>
-          <div className="section-head">
-            <h3>Already have ({list.have.length})</h3>
-            <button type="button" className="btn btn-ghost" onClick={() => setShowHave(!showHave)}>
-              {showHave ? 'Hide' : 'Show'}
-            </button>
-          </div>
-          {showHave && (
-            <ul>
-              {list.have.map((line) => (
-                <GroceryRow key={lineKey(line)} line={line} checked busy={false} onBuy={() => {}} />
-              ))}
-            </ul>
-          )}
-        </>
+        </section>
+      ))}
+      {done.length > 0 && (
+        <section>
+          <h3>Got it</h3>
+          <p className="muted section-note">Food is in your groceries now. Tap to put something back.</p>
+          <ul className="got-it">
+            {done.map((one) => <ShoppingRow key={one.key} line={one.line} ticked onTick={() => untick(one)} />)}
+          </ul>
+        </section>
       )}
     </div>
   )

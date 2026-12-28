@@ -52,6 +52,19 @@ class InventoryItem(Base):
     ingredient = relationship("Ingredient")
 
 
+class ShoppingItem(Base):
+    __tablename__ = "shopping_items"
+
+    id = Column(Integer, primary_key=True)
+    household_id = Column(Integer, ForeignKey("households.id"), nullable=False, index=True)
+    # As typed. Not an ingredient, because people also buy paper towels.
+    name = Column(String, nullable=False)
+    quantity = Column(Float, nullable=True)
+    unit = Column(String, nullable=True)
+    # Names of the recipes that were missing it. Empty when someone typed it.
+    recipes = Column(JSON, nullable=False, default=list)
+
+
 class Recipe(Base):
     __tablename__ = "recipes"
 

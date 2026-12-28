@@ -186,11 +186,10 @@ def test_ranking_groceries_and_cooking_agree(client, db_session):
 
     recipe_id = db_session.get(MealPlanEntry, entry_id).recipe_id
     missing = client.get(f"/recipes/{recipe_id}").json()["missing"]
-    listed = client.get("/grocery-list", params={"week_start": "2026-09-07"}).json()
+    listed = client.get("/shopping", params={"today": "2026-09-07"}).json()
 
     assert missing == ["chicken stock", "green onion"]
-    assert [line["ingredient_name"] for line in listed["need"]] == missing
-    assert [line["ingredient_name"] for line in listed["check"]] == ["salt"]
+    assert [line["name"] for line in listed["plan"]] == missing
     client.post(f"/meal-plan/{entry_id}/cook")
     assert stock(db_session) == []
 

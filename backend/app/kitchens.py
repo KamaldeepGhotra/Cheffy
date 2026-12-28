@@ -6,8 +6,9 @@ import secrets
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.models import Household, InventoryItem, MealPlanEntry, Profile, Recipe, RecipeIngredient
+from app.models import Household, InventoryItem, MealPlanEntry, Profile, Recipe, RecipeIngredient, ShoppingItem
 from app.schemas import KitchenOut, MemberOut, MeOut
+from app.shopping import put_on_list
 from app.stock import put_in
 
 # Without 0/O and 1/I/L, which people misread.
@@ -41,7 +42,7 @@ def kitchen_name(display_name: str) -> str:
 def has_items(db: Session, household_id: int) -> bool:
     return any(
         db.query(model.id).filter_by(household_id=household_id).first()
-        for model in (InventoryItem, Recipe, MealPlanEntry)
+        for model in (InventoryItem, Recipe, MealPlanEntry, ShoppingItem)
     )
 
 
@@ -81,6 +82,7 @@ def delete_household(db: Session, household_id: int) -> None:
     recipes = db.query(Recipe.id).filter_by(household_id=household_id)
     db.query(MealPlanEntry).filter_by(household_id=household_id).delete()
     db.query(InventoryItem).filter_by(household_id=household_id).delete()
+    db.query(ShoppingItem).filter_by(household_id=household_id).delete()
     db.query(RecipeIngredient).filter(RecipeIngredient.recipe_id.in_(recipes)).delete()
     db.query(Recipe).filter_by(household_id=household_id).delete()
     db.query(Profile).filter_by(household_id=household_id).delete()
@@ -108,6 +110,9 @@ def _lock_both(db: Session, profile: Profile, code: str) -> tuple[int, int]:
 def _bring(db: Session, old_id: int, new_id: int) -> None:
     for item in db.query(InventoryItem).filter_by(household_id=old_id).all():
         put_in(db, new_id, item.ingredient_id, item.quantity, item.unit, item.added_date)
+        db.delete(item)
+    for item in db.query(ShoppingItem).filter_by(household_id=old_id).all():
+        put_on_list(db, new_id, item.name, item.quantity, item.unit, item.recipes)
         db.delete(item)
     # Recipes keep their ids, so meals and copied_from_id still point at the right ones.
     db.query(Recipe).filter_by(household_id=old_id).update({"household_id": new_id})

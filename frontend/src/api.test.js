@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   addInventoryItem,
+  buyShopping,
   cookMealPlanEntry,
   deleteInventoryItem,
   deleteRecipe,
   getMe,
   getRecipe,
   getRecipeHome,
-  getWeekGroceryList,
   listInventory,
   previewRecipe,
   saveRecipe,
@@ -130,12 +130,12 @@ describe('weekly loop endpoints', () => {
     return fetchMock
   }
 
-  it('sends the current week with the grocery list', async () => {
+  it('buys an item by id, and what the plan needs by its line', async () => {
     const fetchMock = stub()
-    await getWeekGroceryList({ weekStart: '2027-01-04', currentWeek: '2026-12-28' })
-    expect(fetchMock.mock.calls[0][0]).toMatch(
-      /\/grocery-list\?week_start=2027-01-04&current_week=2026-12-28$/,
-    )
+    const line = { name: 'leek', quantity: 2, unit: 'each', recipes: ['Soup'] }
+    await buyShopping({ id: 4, ...line })
+    await buyShopping({ ...line, also_have: [] })
+    expect(fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body))).toEqual([{ item_id: 4 }, { line }])
   })
 
   it('cooks and undoes on the same path', async () => {

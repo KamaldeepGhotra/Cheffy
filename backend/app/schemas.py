@@ -190,22 +190,61 @@ class StockNote(BaseModel):
     unit: str
 
 
-class GroceryLine(BaseModel):
+class PlanLine(BaseModel):
     ingredient_id: int
-    ingredient_name: str
+    name: str
     # Both null when no recipe gives an amount.
-    needed: float | None
+    quantity: float | None
     unit: str | None
     recipes: list[str] = []
     # Stock in units that can't be compared with this line, e.g. "1 bag" against cups.
     also_have: list[StockNote] = []
 
 
-class GroceryListResponse(BaseModel):
-    have: list[GroceryLine]
-    need: list[GroceryLine]
-    # The kitchen's basics: probably there, just not tracked.
-    check: list[GroceryLine]
+class ShoppingItemOut(BaseModel):
+    id: int
+    name: str
+    quantity: float | None
+    unit: str | None
+    recipes: list[str]
+
+    class Config:
+        from_attributes = True
+
+
+class ShoppingList(BaseModel):
+    items: list[ShoppingItemOut]
+    # What planned meals still need, beyond the groceries and the items above.
+    plan: list[PlanLine]
+
+
+class ShoppingLine(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    quantity: float | None = Field(default=None, gt=0)
+    unit: str | None = Field(default=None, max_length=50)
+    recipes: list[Annotated[str, Field(max_length=200)]] = Field(default=[], max_length=50)
+
+
+class Buy(BaseModel):
+    """Either an item on the list, or what a planned meal needs."""
+    item_id: int | None = None
+    line: ShoppingLine | None = None
+
+    @model_validator(mode="after")
+    def require_one(self):
+        if (self.item_id is None) == (self.line is None):
+            raise ValueError("Send either item_id or line")
+        return self
+
+
+class Bought(BaseModel):
+    """What buying changed. Send it back to undo it."""
+    # The item that left the list. Null for a planned meal's line, which comes back by itself.
+    line: ShoppingLine | None
+    # The row in the groceries it went into. Null when it isn't food.
+    grocery_id: int | None
+    added: float | None = Field(gt=0)
+    was: Literal["new", "unknown", "amount"]
 
 
 class MealPlanEntryCreate(BaseModel):

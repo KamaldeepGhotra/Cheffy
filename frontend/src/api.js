@@ -196,12 +196,28 @@ export async function deleteRecipe(recipeId) {
   return request(`/recipes/${recipeId}`, { method: 'DELETE' })
 }
 
-// The week's shopping list, derived from every uncooked meal planned or scheduled for it.
-// currentWeek lets the server set stock aside for meals that come before weekStart.
-export async function getWeekGroceryList({ weekStart, currentWeek }) {
-  const params = new URLSearchParams({
-    week_start: weekStart,
-    current_week: currentWeek,
-  })
-  return request(`/grocery-list?${params}`)
+// { items, plan }: what was put on the list, and what planned meals still need beyond that.
+export async function getShopping() {
+  return request(`/shopping?today=${toISODate(new Date())}`)
+}
+
+export async function addShopping(items) {
+  return request('/shopping', { method: 'POST', body: items.map(({ name, quantity, unit }) => ({ name, quantity, unit })) })
+}
+
+export async function addMissingToShopping(recipeId) {
+  return request(`/shopping/recipes/${recipeId}`, { method: 'POST' })
+}
+
+export async function deleteShoppingItem(itemId) {
+  return request(`/shopping/${itemId}`, { method: 'DELETE' })
+}
+
+// Ticks a line off and moves food into the groceries. The answer is what `undoBuy` needs.
+export async function buyShopping({ id, name, quantity, unit, recipes }) {
+  return request('/shopping/buy', { method: 'POST', body: id ? { item_id: id } : { line: { name, quantity, unit, recipes } } })
+}
+
+export async function undoBuy(bought) {
+  return request('/shopping/undo', { method: 'POST', body: bought })
 }

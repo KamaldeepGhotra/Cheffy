@@ -143,7 +143,9 @@ SPICES = frozenset(
     ["allspice", "cardamom", "cayenne", "cayenne pepper", "chili flake", "chili powder", "cinnamon", "cinnamon stick", "clove",
      "coriander", "coriander seed", "cumin", "cumin seed", "curry powder", "garam masala", "garlic powder",
      "ginger powder", "italian seasoning", "mace", "mustard powder", "nutmeg", "onion powder", "paprika",
-     "red pepper flake", "crushed red pepper", "smoked paprika", "sweet paprika", "turmeric", "turmeric powder"]
+     "red pepper flake", "crushed red pepper", "smoked paprika", "sweet paprika", "turmeric", "turmeric powder",
+     "ground ginger", "dry mustard", "mustard seed", "fenugreek seed", "caraway seed", "celery seed", "fennel seed",
+     "cardamom seed", "mixed spice", "berbere spice blend", "lemon pepper", "garlic salt", "seasoned salt"]
 )
 DRIED_HERBS = frozenset(
     ["basil", "dill", "marjoram", "mint", "oregano", "parsley", "rosemary", "sage", "tarragon", "thyme", "cilantro"]
