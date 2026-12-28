@@ -16,10 +16,14 @@ from sqlalchemy.orm import Session
 from app.basics import Basics, read_basics
 from app.matching import canonical, covers, normalize_ingredient_name
 from app.models import Household, Ingredient, InventoryItem, Recipe, RecipeIngredient
+from app.tastes import LABELS, OWN, UNLABELLED, Label, Tastes, contains
 
 HIGH_PROTEIN = 25  # grams a serving, at least
 LOWER_CALORIE = 500  # a serving, at most
 NEARLY = 60  # percent of a recipe's ingredients on hand, at least
+SMALL_SHOP = 3  # things to buy, at most
+
+GROUPS = ("for_you", "shop", "different", "more")
 
 # Library recipes for nearly the same dish, by key. Checked by hand: see tools/library/README.md.
 _DISH_OF = {
@@ -45,6 +49,8 @@ class Entry:
     title_words: tuple[str, ...]
     words: tuple[str, ...]  # title and ingredients
     dish: str | None  # the same for recipes that are nearly the same dish
+    label: Label
+    contains: frozenset[str]  # the things in it that people can leave out
 
 
 def percent(needed: int, missing: int) -> int:
@@ -68,9 +74,20 @@ class Match:
     def order(self):
         return -self.percent, -self.uses, self.entry.name
 
+    def group(self, tastes: Tastes) -> str:
+        if tastes.suit(self.entry.label):
+            if self.percent >= NEARLY:
+                return "for_you"
+            if self.uses and len(self.missing) <= SMALL_SHOP:
+                return "shop"
+        elif self.percent >= NEARLY and self.entry.label.full_meal:
+            return "different"
+        return "more"
+
     @property
-    def group(self) -> str:
-        return "ready" if self.percent == 100 else "near" if self.percent >= NEARLY else "more"
+    def suggested_order(self):
+        """Full meals people know first, then the best match."""
+        return not self.entry.label.full_meal, -self.entry.label.known, *self.order
 
 
 @dataclass(frozen=True)
@@ -138,14 +155,18 @@ def _read(db: Session, *conditions) -> list[Entry]:
     )
     for recipe_id, name in rows:
         ingredients.setdefault(recipe_id, []).append(name)
+    # Recipes share most of their ingredients, so each name is split once.
+    words_of = {name: _words(name) for name in {name for names in ingredients.values() for name in names}}
     entries = []
     for *row, key in db.query(*_COLUMNS, Recipe.library_key).filter(*conditions):
         names = ingredients.get(row[0], [])
         title_words = _words(row[1])
         words = dict.fromkeys(title_words)
         for name in names:
-            words.update(dict.fromkeys(_words(name)))
-        entries.append(Entry(*row, different(names), title_words, tuple(words), _DISH_OF.get(key)))
+            words.update(dict.fromkeys(words_of[name]))
+        entries.append(Entry(
+            *row, different(names), title_words, tuple(words), _DISH_OF.get(key),
+            OWN if row[2] else LABELS.get(key, UNLABELLED), contains(row[1], names)))
     return entries
 
 
@@ -184,27 +205,30 @@ def _fold(matches: list[Match]) -> list[Match]:
 
 @dataclass(frozen=True)
 class Home:
-    ready: list[Match]
-    near: list[Match]
+    for_you: list[Match]
+    shop: list[Match]
+    different: list[Match]
     more: list[Match]
     starter: list[Match]
     mine: list[Match]
 
 
-def home(db: Session, household_id: int) -> Home:
+def home(db: Session, household_id: int, tastes: Tastes) -> Home:
     kitchen = read_kitchen(db, household_id)
     matches = [kitchen.match(entry) for entry in read_recipes(db, household_id)]
     mine = sorted((m for m in matches if m.entry.household_id), key=lambda m: m.entry.name.lower())
-    meals = [m for m in matches if m.entry.kind == "meal"]
+    meals = [m for m in matches if m.entry.kind == "meal" and tastes.avoid.isdisjoint(m.entry.contains)]
     if not kitchen.stock:
         # A different handful each day, of recipes that say how long they take.
-        choices = [m for m in meals if m.entry.minutes and not m.entry.household_id]
+        choices = [m for m in meals if m.entry.minutes and not m.entry.household_id and tastes.suit(m.entry.label)]
         starter = random.Random(date.today().toordinal()).sample(choices, min(len(choices), 12))
-        return Home([], [], [], starter, mine)
+        return Home([], [], [], [], starter, mine)
 
-    meals.sort(key=lambda m: m.order)
-    groups = {name: _fold([m for m in meals if m.group == name]) for name in ("ready", "near", "more")}
-    return Home(**groups, starter=[], mine=mine)
+    meals.sort(key=lambda m: m.suggested_order)
+    groups = {name: [] for name in GROUPS}
+    for meal in meals:
+        groups[meal.group(tastes)].append(meal)
+    return Home(**{name: _fold(group) for name, group in groups.items()}, starter=[], mine=mine)
 
 
 _CONNECTORS = frozenset("and or with the a an in of for".split())
@@ -218,6 +242,7 @@ def _contains(words: tuple[str, ...], wanted: list[str]) -> bool:
 def search(
     db: Session,
     household_id: int,
+    tastes: Tastes,
     q: str = "",
     max_minutes: int | None = None,
     nutrition: tuple[str, ...] = (),
@@ -230,6 +255,9 @@ def search(
 
     found = []
     for entry in read_recipes(db, household_id):
+        # Without words this is browsing, so what they leave out stays out. Asking for it still finds it.
+        if not wanted and not tastes.avoid.isdisjoint(entry.contains):
+            continue
         # A recipe that doesn't say can't promise to be quick or light.
         if (
             (kind and entry.kind != kind)
@@ -242,7 +270,7 @@ def search(
         if wanted and not in_title and not any(_contains(entry.words, words) for words in wanted):
             continue
         match = kitchen.match(entry)
-        if group in (None, match.group):
+        if group in (None, match.group(tastes)):
             found.append((not in_title, match))
-    found.sort(key=lambda pair: (pair[0], *pair[1].order))
+    found.sort(key=lambda pair: (pair[0], *(pair[1].order if wanted else pair[1].suggested_order)))
     return _fold([match for _, match in found])

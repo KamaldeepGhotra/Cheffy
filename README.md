@@ -59,6 +59,7 @@ The code says "household"; everything people see says "kitchen".
 - Reading recipe links is limited to 20 an hour per person, 5 in a demo and 200 overall.
 
 - Each kitchen chooses its basics, the things it always has. They never count as missing (`app/basics.py`).
+- Each person says what they like and what to leave out (`app/tastes.py`). Suggestions start with well-known full meals that suit them. Leaving something out goes by ingredient names, so it is not safe for allergies.
 - A grocery without an amount means "have it". The app never makes an amount up.
 
 **A database from before accounts** keeps everything when upgraded, in a kitchen with nobody in it. Sign in, choose **Join with a code** in the menu, and enter its code:
@@ -81,7 +82,7 @@ Measured on an Apple laptop with 40 items in the kitchen:
 
 | | Measured | Limit |
 |---|---|---|
-| Recipes tab, API response | 10 ms (180 ms the first time) | 200 ms |
+| Recipes tab, API response | 11 ms (200 ms the first time after a start) | 200 ms |
 | Search, API response | 7 ms | 200 ms |
 | Server memory with the library loaded | 115 MB | 200 MB |
 | Library file | 1.2 MB | 3 MB |

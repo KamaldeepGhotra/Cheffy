@@ -8,9 +8,11 @@ import {
   getMe,
   getRecipe,
   getRecipeHome,
+  getTastes,
   listInventory,
   previewRecipe,
   saveRecipe,
+  saveTastes,
   searchIngredients,
   searchRecipes,
   joinKitchen,
@@ -180,6 +182,14 @@ describe('recipe library endpoints', () => {
       '/recipes?q=rice+%26+peas&page=1',
       '/recipes?q=&page=2&max_minutes=30&kind=meal&nutrition=high_protein&nutrition=lower_calorie',
     ])
+  })
+
+  it('saves what someone likes, and nothing else from the answer', async () => {
+    const calls = stub()
+    await getTastes()
+    await saveTastes({ likes: ['Italian'], avoid: ['Pork'], cuisines: ['Italian'] })
+    expect(calls()).toEqual([['/me/tastes', undefined], ['/me/tastes', 'PUT']])
+    expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ likes: ['Italian'], avoid: ['Pork'] })
   })
 
   it('reads and deletes', async () => {

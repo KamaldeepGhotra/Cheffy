@@ -47,7 +47,7 @@ def test_basics_leave_the_match_alone(client, db_session):
     recipe = add_recipe(db_session, "Buttered rice", ["rice", "unsalted butter", "sugar"])
 
     def match():
-        [card] = [card for group in ("ready", "near", "more") for card in home(client)[group]["results"]]
+        [card] = [card for group in ("different", "more") for card in home(client)[group]["results"]]
         body = client.get(f"/recipes/{recipe.id}").json()
         assert (body["needed"], body["percent"], body["missing"]) == (card["needed"], card["percent"], card["missing"])
         return card["needed"], card["percent"], card["missing"], [line["status"] for line in body["ingredients"]]
@@ -63,11 +63,11 @@ def test_olive_oil_covers_oil_but_not_the_other_way(client, db_session):
     stock(db_session, "rice")
     add_recipe(db_session, "Fried rice", ["rice", "oil"])
     add_recipe(db_session, "Olive rice", ["rice", "extra-virgin olive oil"])
-    assert names(home(client)["ready"]["results"]) == ["Fried rice"]
+    assert names(home(client)["different"]["results"]) == ["Fried rice"]
     switch(client, "cooking oil", False)
-    assert home(client)["ready"]["total"] == 0
+    assert home(client)["different"]["total"] == 0
     switch(client, "olive oil", True)
-    assert names(home(client)["ready"]["results"]) == ["Fried rice", "Olive rice"]
+    assert names(home(client)["different"]["results"]) == ["Fried rice", "Olive rice"]
 
 
 def test_cooking_leaves_basics_alone(client, db_session):

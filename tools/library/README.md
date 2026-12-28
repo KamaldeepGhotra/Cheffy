@@ -12,6 +12,7 @@ It prints a report. Compare it with the last one before committing a new file.
 
 - `exclude.txt`: recipes left out, with the reason.
 - `../../backend/app/library/similar.json`: recipes for nearly the same dish, which the app folds together. One line per dish, checked by hand. Same title with a different number is usually the same dish; a vegan or gluten-free version is not.
+- `../../backend/app/library/labels.csv`: the cuisine and kind of dish of every meal, how well known it is to home cooks in North America (3 is well known, 1 is not) and whether it is a full meal. Set by hand. The app's tests fail until a new meal has a row here.
 - `foods.csv`: which USDA food each ingredient is, and what a piece or a can of it weighs. Checked by hand. Add rows here to give more recipes nutrition.
 
 The test fixtures are real recipes from the sources, under the licences in `backend/app/library/LICENCE.md`.

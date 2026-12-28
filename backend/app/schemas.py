@@ -4,6 +4,8 @@ from urllib.parse import urlsplit
 
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints, model_validator
 
+from app.tastes import AVOID, CUISINES, DISHES
+
 RecipeKind = Literal["meal", "side", "bread", "dessert", "drink"]
 
 
@@ -73,12 +75,15 @@ class RecipeResults(BaseModel):
 
 class RecipeHome(BaseModel):
     # The start of each group. GET /recipes with `group` has the rest.
-    ready: RecipeResults
-    near: RecipeResults
+    for_you: RecipeResults
+    shop: RecipeResults
+    different: RecipeResults
     more: RecipeResults
     # Only filled while the kitchen is empty.
     starter: list[RecipeCard]
     mine: list[RecipeCard]
+    # False until this person said what they like, or skipped it.
+    tastes_chosen: bool
 
 
 class RecipeIngredientOut(BaseModel):
@@ -312,6 +317,21 @@ class MeUpdate(BaseModel):
 
 class HouseholdUpdate(BaseModel):
     name: Name
+
+
+class TastesOut(BaseModel):
+    # Everything there is to pick from.
+    cuisines: list[str]
+    dishes: list[str]
+    avoidable: list[str]
+    # What this person picked.
+    likes: list[str]
+    avoid: list[str]
+
+
+class TastesUpdate(BaseModel):
+    likes: list[Literal[*CUISINES, *DISHES]] = Field(max_length=50)
+    avoid: list[Literal[*AVOID]] = Field(max_length=50)
 
 
 class MemberOut(BaseModel):

@@ -4,12 +4,12 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session, joinedload
 
-from app.auth import User, current_household, current_user, locked_household
+from app.auth import User, current_household, current_profile, current_user, locked_household
 from app.db import get_db
 from app.library import index
 from app.limits import spend
 from app.matching import canonical, normalize_ingredient_name, related, resolve_or_create_ingredient
-from app.models import Household, InventoryItem, MealPlanEntry, Recipe, RecipeIngredient
+from app.models import Household, InventoryItem, MealPlanEntry, Profile, Recipe, RecipeIngredient
 from app.recipe_import import draft_line, read_line, read_recipe
 from app.safe_fetch import FetchError, fetch_page
 from app.schemas import (
@@ -24,6 +24,7 @@ from app.schemas import (
     RecipeSave,
 )
 from app.stock import Need, have_only
+from app.tastes import read_tastes
 
 router = APIRouter(prefix="/recipes", tags=["recipes"])
 
@@ -111,21 +112,23 @@ def search_recipes(
     max_minutes: int | None = Query(default=None, ge=1),
     nutrition: list[Literal["high_protein", "lower_calorie"]] = Query(default=[]),
     kind: RecipeKind | None = None,
-    group: Literal["ready", "near", "more"] | None = None,
+    group: Literal["for_you", "shop", "different", "more"] | None = None,
     page: int = Query(default=1, ge=1),
-    household: Household = Depends(current_household),
+    profile: Profile = Depends(current_profile),
     db: Session = Depends(get_db),
 ):
-    found = index.search(db, household.id, q, max_minutes, tuple(nutrition), kind, group)
+    found = index.search(db, profile.household_id, read_tastes(profile), q, max_minutes, tuple(nutrition), kind, group)
     return _page(found, page)
 
 
 @router.get("/home", response_model=RecipeHome)
-def recipe_home(household: Household = Depends(current_household), db: Session = Depends(get_db)):
-    sections = index.home(db, household.id)
+def recipe_home(profile: Profile = Depends(current_profile), db: Session = Depends(get_db)):
+    tastes = read_tastes(profile)
+    sections = index.home(db, profile.household_id, tastes)
     return RecipeHome(
-        **{name: _page(getattr(sections, name)) for name in ("ready", "near", "more")},
+        **{name: _page(getattr(sections, name)) for name in index.GROUPS},
         **{name: [_card(match) for match in getattr(sections, name)] for name in ("starter", "mine")},
+        tastes_chosen=tastes.chosen,
     )
 
 

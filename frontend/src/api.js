@@ -57,6 +57,15 @@ export async function updateMe(displayName) {
   return request('/me', { method: 'PATCH', body: { display_name: displayName } })
 }
 
+// Everything this person can pick from, and what they picked.
+export async function getTastes() {
+  return request('/me/tastes')
+}
+
+export async function saveTastes({ likes, avoid }) {
+  return request('/me/tastes', { method: 'PUT', body: { likes, avoid } })
+}
+
 export async function renameKitchen(name) {
   return request('/households', { method: 'PATCH', body: { name } })
 }

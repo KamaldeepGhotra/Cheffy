@@ -125,7 +125,8 @@ def test_lists_never_include_another_kitchens_things(client, other_client, their
     assert client.get("/recipes", params={"q": "secret"}).json()["total"] == 0
     nothing = {"results": [], "total": 0}
     assert client.get("/recipes/home").json() == {
-        "ready": nothing, "near": nothing, "more": nothing, "starter": [], "mine": []}
+        "for_you": nothing, "shop": nothing, "different": nothing, "more": nothing,
+        "starter": [], "mine": [], "tastes_chosen": False}
     assert client.get("/ingredients/search", params={"q": "saffron"}).json() == []
     assert client.get("/me").json()["kitchen"]["has_items"] is False
     # The same questions do find things for the person they belong to.

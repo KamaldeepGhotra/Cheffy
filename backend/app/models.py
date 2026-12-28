@@ -27,6 +27,8 @@ class Profile(Base):
     display_name = Column(String, nullable=False)
     household_id = Column(Integer, ForeignKey("households.id"), nullable=False, index=True)
     created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    # {"likes": [...], "avoid": [...]}, by the names in app/tastes.py. Null until they answered or skipped.
+    tastes = Column(JSON(none_as_null=True), nullable=True)
 
 
 class Ingredient(Base):

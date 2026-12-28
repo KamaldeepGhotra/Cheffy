@@ -81,6 +81,7 @@ section > .section-head { margin: var(--space-5) 0 var(--space-3); }
 .show-all { margin-top: var(--space-3); }
 
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.page-head .chips { margin-top: 0; justify-content: flex-end; }
 
 /* Add and edit form */
 .recipe-form { display: grid; gap: var(--space-3); margin-top: var(--space-3); }

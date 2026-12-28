@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getRecipeHome, searchRecipes } from '../api.js'
+import { getRecipeHome, saveTastes, searchRecipes } from '../api.js'
 import Meter from '../components/Meter.jsx'
 import RecipeForm from '../components/RecipeForm.jsx'
 import RecipeSheet from '../components/RecipeSheet.jsx'
+import TastesSheet from '../components/TastesSheet.jsx'
 import { cardMeta, matchText } from '../recipeText.js'
 import './recipes.css'
 
@@ -11,9 +12,10 @@ const NO_FILTERS = { quick: false, protein: false, light: false, kind: '' }
 const KINDS = { '': 'All dishes', meal: 'Meals', side: 'Sides and sauces', bread: 'Breads', dessert: 'Desserts', drink: 'Drinks' }
 
 const GROUPS = {
-  ready: { title: 'You have everything', first: 4 },
-  near: { title: 'Nearly there', first: 4 },
-  more: { title: 'More recipes', first: Infinity },
+  for_you: { title: 'For you', first: 8 },
+  shop: { title: 'Worth a small shop', first: 4 },
+  different: { title: 'Something different', first: 4 },
+  more: { title: 'All other recipes', first: Infinity },
 }
 
 function RecipeCard({ recipe, onOpen }) {
@@ -145,6 +147,7 @@ export default function RecipesPage({ onOpenTab }) {
   const [open, setOpen] = useState(null)
   // The form on screen: {} to add a recipe, { recipe } to edit one.
   const [form, setForm] = useState(null)
+  const [choosing, setChoosing] = useState(false)
 
   async function loadHome() {
     setHomeError(null)
@@ -152,6 +155,8 @@ export default function RecipesPage({ onOpenTab }) {
       const loaded = await getRecipeHome()
       // The groups keep what they showed until they get a new key.
       setHome((prev) => ({ ...loaded, version: (prev?.version ?? 0) + 1 }))
+      // Asked once, after the first groceries. An empty kitchen has something better to do first.
+      if (!loaded.tastes_chosen && loaded.starter.length === 0) setChoosing(true)
     } catch (err) {
       setHomeError(err.message)
     }
@@ -226,6 +231,14 @@ export default function RecipesPage({ onOpenTab }) {
     refreshLists()
   }
 
+  function stopChoosing() {
+    setChoosing(false)
+    if (!home || home.tastes_chosen) return
+    // Skipping is an answer too, so it isn't asked again. If this fails, it just is.
+    setHome({ ...home, tastes_chosen: true })
+    saveTastes({ likes: [], avoid: [] }).catch(() => {})
+  }
+
   const closeSheet = useCallback(() => setOpen(null), [])
 
   const errors = [
@@ -237,7 +250,10 @@ export default function RecipesPage({ onOpenTab }) {
     <div>
       <div className="page-head">
         <h2>Recipes</h2>
-        <button type="button" className="btn" onClick={() => setForm({})}>+ Add recipe</button>
+        <span className="chips">
+          <button type="button" className="btn" onClick={() => setChoosing(true)}>What I like</button>
+          <button type="button" className="btn" onClick={() => setForm({})}>+ Add recipe</button>
+        </span>
       </div>
       <div className="input-row search-row">
         <input
@@ -303,6 +319,16 @@ export default function RecipesPage({ onOpenTab }) {
           onDeleted={deleted}
           onCooked={refreshLists}
           onClose={closeSheet}
+        />
+      )}
+      {choosing && (
+        <TastesSheet
+          onSaved={() => {
+            setChoosing(false)
+            refreshLists()
+          }}
+          first={!home?.tastes_chosen}
+          onClose={stopChoosing}
         />
       )}
       {form && (

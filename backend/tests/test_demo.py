@@ -35,8 +35,8 @@ def test_demo_kitchen_has_something_on_every_page(client_for, db_session, librar
     assert len(planned) == len(demo.MEALS) == 4
     assert None in [meal["day"] for meal in planned]
     home = client.get("/recipes/home").json()
-    assert home["ready"]["total"] >= 3
-    assert home["near"]["total"] >= 5
+    assert home["for_you"]["total"] >= 10
+    assert home["shop"]["total"] >= 10
     assert client.get("/shopping", params={"today": this_week()}).json()["plan"]
     assert client.post(f"/meal-plan/{planned[-1]['id']}/cook").status_code == 200
     # Coming back later is the same kitchen, not a new one.
