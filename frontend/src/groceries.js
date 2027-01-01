@@ -12,7 +12,7 @@ export const AISLES = {
   ],
 }
 
-const PLURAL = new Set(['egg', 'mushroom', 'canned tomato', 'black bean', 'chickpea'])
+const PLURAL = new Set(['red pepper flake', 'egg', 'mushroom', 'canned tomato', 'black bean', 'chickpea'])
 
 export function groceryLabel(name) {
   const text = PLURAL.has(name) ? `${name}${name.endsWith('o') ? 'es' : 's'}` : name
@@ -28,6 +28,14 @@ export function basicsText(basics) {
   const last = names.length > 3 ? `${names.length - 3} more` : names.pop()
   const first = names.slice(0, 3)
   return `We assume you have ${first.length ? `${first.join(', ')} and ` : ''}${last}.`
+}
+
+export const ALL_SEASONINGS = 'dried herbs and spices'
+
+export function seasoningsText(seasonings) {
+  const count = seasonings.filter((seasoning) => seasoning.on).length
+  if (seasonings[0].on) return "Tell us your seasonings. Until then we assume you have them all."
+  return `You have ${count} seasoning${count === 1 ? '' : 's'}.`
 }
 
 // The items to add once a suggestion replaces the name being typed, which is the last one.

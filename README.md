@@ -60,6 +60,7 @@ The code says "household"; everything people see says "kitchen".
 
 - Each kitchen chooses its basics, the things it always has. They never count as missing (`app/basics.py`).
 - Each person says what they like and what to leave out (`app/tastes.py`). Suggestions start with well-known full meals that suit them. Leaving something out goes by ingredient names, so it is not safe for allergies.
+- Each kitchen ticks off the seasonings it has (`SEASONINGS` in `app/ingredient_rules.py`). Until then it is assumed to have them all. Recipes show the ones it lacks and what to use instead, but they never lower the match.
 - A grocery without an amount means "have it". The app never makes an amount up.
 
 **A database from before accounts** keeps everything when upgraded, in a kitchen with nobody in it. Sign in, choose **Join with a code** in the menu, and enter its code:

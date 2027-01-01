@@ -18,7 +18,7 @@ def switch(client, name, on):
 
 def test_usual_basics(client):
     found = basics(client)
-    assert [name for name, on in found.items() if on] == list(BASICS)
+    assert [name for name, on in found.items() if on] == [name for name in BASICS if name != HERBS_AND_SPICES]
     assert [name for name, on in found.items() if not on] == ["butter", "olive oil", "garlic", "soy sauce"]
 
 

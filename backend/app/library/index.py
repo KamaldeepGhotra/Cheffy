@@ -14,7 +14,8 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app.basics import Basics, read_basics
-from app.matching import canonical, covers, normalize_ingredient_name
+from app.matching import canonical, covers, normalize_ingredient_name, seasoning_of
+from app.ingredient_rules import SWAPS
 from app.models import Household, Ingredient, InventoryItem, Recipe, RecipeIngredient
 from app.tastes import LABELS, OWN, UNLABELLED, Label, Tastes, contains
 
@@ -98,7 +99,22 @@ class Kitchen:
     basics: Basics
 
     def needed(self, ingredients: tuple[tuple[str, str], ...]) -> list[tuple[str, str]]:
-        return [pair for pair in ingredients if not self.basics.include(pair[0])]
+        """What counts for the match. Seasonings don't: a missing one shouldn't push a dish down the list."""
+        return [pair for pair in ingredients if not seasoning_of(pair[0]) and not self.basics.include(pair[0])]
+
+    def has(self, key: str) -> bool:
+        return key in self.on_hand or seasoning_of(key) in self.on_hand or self.basics.include(key)
+
+    def missing_seasonings(self, names) -> list[str]:
+        """By the name on the jar, each once."""
+        keys = [canonical(name) for name in names]
+        return list(dict.fromkeys(seasoning_of(key) for key in keys if seasoning_of(key) and not self.has(key)))
+
+    def swap(self, seasoning: str, names) -> str | None:
+        """What to use instead, unless the recipe already has that in it."""
+        used = {name for key in map(canonical, names) for name in (key, seasoning_of(key))}
+        return next(
+            (name for name in SWAPS.get(seasoning, []) if canonical(name) not in used and self.has(canonical(name))), None)
 
     def match(self, entry: Entry) -> Match:
         needed = self.needed(entry.ingredients)
@@ -121,7 +137,8 @@ def read_kitchen(db: Session, household_id: int) -> Kitchen:
     stock = tuple(name for (name,) in rows)
     covered = tuple(covers(canonical(name)) for name in stock)
     basics = read_basics(db.get(Household, household_id))
-    return Kitchen(stock, covered, frozenset().union(*covered), basics)
+    jars = {jar for name in stock if (jar := seasoning_of(canonical(name)))}
+    return Kitchen(stock, covered, frozenset(jars).union(*covered), basics)
 
 
 def _words(text: str) -> tuple[str, ...]:

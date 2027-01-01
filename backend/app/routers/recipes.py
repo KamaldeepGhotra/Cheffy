@@ -6,9 +6,10 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.auth import User, current_household, current_profile, current_user, locked_household
 from app.db import get_db
+from app.ingredient_rules import HERBS_AND_SPICES
 from app.library import index
 from app.limits import spend
-from app.matching import canonical, normalize_ingredient_name, related, resolve_or_create_ingredient
+from app.matching import basic_of, canonical, normalize_ingredient_name, related, resolve_or_create_ingredient, seasoning_of
 from app.models import Household, InventoryItem, MealPlanEntry, Profile, Recipe, RecipeIngredient
 from app.recipe_import import draft_line, read_line, read_recipe
 from app.safe_fetch import FetchError, fetch_page
@@ -67,8 +68,12 @@ def _details(db: Session, recipe: Recipe, household_id: int) -> RecipeOut:
         db.query(InventoryItem).options(joinedload(InventoryItem.ingredient)).filter_by(household_id=household_id).all())
     ingredients = []
     for ri, name in zip(recipe.ingredients, names):
-        on_hand = canonical(name) in kitchen.on_hand
-        basic = kitchen.basics.include(canonical(name))
+        key = canonical(name)
+        seasoning = seasoning_of(key)
+        basic = kitchen.basics.include(key)
+        on_hand = key in kitchen.on_hand or seasoning in kitchen.on_hand
+        if basic and seasoning and seasoning in kitchen.basics.names:
+            basic, on_hand = False, True  # they said they have this one, rather than us assuming it
         ingredients.append(RecipeIngredientOut(
             ingredient_id=ri.ingredient_id,
             ingredient_name=name,
@@ -76,8 +81,10 @@ def _details(db: Session, recipe: Recipe, household_id: int) -> RecipeOut:
             unit=ri.unit,
             raw_text=ri.raw_text,
             status="basic" if basic else "have" if on_hand else "missing",
-            have_only=None if basic else have_only(rows, Need(name, ri.quantity, ri.unit)),
+            have_only=None if basic or seasoning else have_only(rows, Need(name, ri.quantity, ri.unit)),
             related=[] if on_hand or basic else related(list(kitchen.stock), name),
+            seasoning=basic_of(key) in (HERBS_AND_SPICES, "salt and pepper"),
+            swap=None if on_hand or basic or not seasoning else kitchen.swap(seasoning, names),
         ))
     return RecipeOut(
         id=recipe.id,
@@ -95,6 +102,7 @@ def _details(db: Session, recipe: Recipe, household_id: int) -> RecipeOut:
         steps=[step for step in recipe.instructions.split("\n") if step.strip()],
         ingredients=ingredients,
         missing=missing,
+        missing_seasonings=kitchen.missing_seasonings(names),
         needed=len(needed),
         percent=index.percent(len(needed), len(missing)),
         mine=recipe.household_id is not None,

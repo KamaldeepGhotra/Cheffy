@@ -8,10 +8,9 @@ from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.auth import current_household, locked_household
-from app.basics import read_basics
 from app.db import get_db
 from app.library.index import read_kitchen
-from app.matching import canonical, resolve_or_create_ingredient
+from app.matching import canonical, resolve_or_create_ingredient, seasoning_of
 from app.models import Household, InventoryItem, MealPlanEntry, Recipe, ShoppingItem
 from app.routers.inventory import get_item_or_404
 from app.routers.recipes import get_recipe_or_404
@@ -53,8 +52,10 @@ def _lines(db: Session, servings_by_recipe: dict[int, int]) -> list[_Line]:
         # Recipe quantities cover the whole recipe, so scale by the portions actually wanted.
         scale = servings / recipe.servings
         for ri in recipe.ingredients:
-            name = ri.ingredient.name
-            if ri.quantity is None:
+            # Nobody buys a teaspoon of cumin, so a seasoning is listed by its jar.
+            jar = seasoning_of(canonical(ri.ingredient.name))
+            name = jar or ri.ingredient.name
+            if jar or ri.quantity is None:
                 kind, amount, unit = None, None, None
             else:
                 (kind, amount), unit = to_base(ri.quantity * scale, ri.unit), normalize_unit(ri.unit)
@@ -87,8 +88,10 @@ def _plan_lines(db: Session, household: Household, on_list: list[ShoppingItem], 
     servings: dict[int, int] = defaultdict(int)
     for entry in entries:
         servings[entry.recipe_id] += entry.servings
-    basics = read_basics(household)
-    lines = [line for line in _lines(db, servings) if not basics.include(canonical(line.name))]
+    kitchen = read_kitchen(db, household.id)
+    lines = [
+        line for line in _lines(db, servings)
+        if not kitchen.basics.include(key := canonical(line.name)) and not (seasoning_of(key) and kitchen.has(key))]
     if not lines:
         return []
 
@@ -161,12 +164,14 @@ def add_missing(
     missing: dict[tuple[str, str | None], ShoppingLine] = {}
     for ri in recipe.ingredients:
         key = canonical(ri.ingredient.name)
-        if key in kitchen.on_hand or kitchen.basics.include(key):
+        if kitchen.has(key) or seasoning_of(key):
             continue
         unit = None if ri.quantity is None else normalize_unit(ri.unit)
         line = missing.setdefault((key, unit), ShoppingLine(name=ri.ingredient.name, unit=unit))
         if ri.quantity is not None:
             line.quantity = (line.quantity or 0) + ri.quantity
+    for jar in kitchen.missing_seasonings(ri.ingredient.name for ri in recipe.ingredients):
+        missing[jar, None] = ShoppingLine(name=jar)
     # Those with an amount first, so "and some more to serve" joins them.
     for line in sorted(missing.values(), key=lambda line: line.quantity is None):
         put_on_list(db, household.id, line.name, line.quantity, line.unit, [recipe.name])

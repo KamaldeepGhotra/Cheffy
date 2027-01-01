@@ -14,6 +14,7 @@ from app.ingredient_rules import (
     HERBS_AND_SPICES,
     NAMED_CHEESES,
     QUALIFIERS,
+    SEASONINGS,
     SPELLINGS,
     SPICES,
     WATER,
@@ -136,10 +137,25 @@ def satisfies(stock: str, needed: str) -> bool:
 _BASIC_OF = {key: basic for basic, keys in BASICS.items() for key in keys} | dict.fromkeys((WATER, "ice"), WATER)
 
 
+_SEASONING_OF = {key: name for name, keys in SEASONINGS.items() for key in (name, *keys)}
+_JAR = re.compile(r"^(?:(?:ground|dried|dry|whole|powdered) )+")
+
+
+@lru_cache(maxsize=20_000)
+def seasoning_of(key: str) -> str | None:
+    """Which seasoning a canonical name is: "cumin" for "ground cumin seed". Fresh herbs are none."""
+    rest = _JAR.sub("", key)
+    dried = key if rest == key or key.startswith("whole ") else f"dried {rest}"
+    for name in (key, dried, f"ground {rest}" if rest != key else key, rest, rest.removesuffix(" powder")):
+        if name in _SEASONING_OF:
+            return _SEASONING_OF[name]
+    return None
+
+
 @lru_cache(maxsize=20_000)
 def basic_of(key: str) -> str | None:
     """Which basic a canonical name belongs to: "salt and pepper", or "water" for what is always there."""
-    if key in SPICES:
+    if key in SPICES or seasoning_of(key):
         return HERBS_AND_SPICES
     if key in _BASIC_OF:
         return _BASIC_OF[key]

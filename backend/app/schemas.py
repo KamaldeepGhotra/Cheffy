@@ -98,6 +98,8 @@ class RecipeIngredientOut(BaseModel):
     have_only: float | None
     # Other kinds of the same thing on hand, like thighs when the recipe wants breasts.
     related: list[str]
+    seasoning: bool  # a dried herb, a spice, salt or pepper
+    swap: str | None  # what the kitchen can use instead of a seasoning it lacks
 
 
 class RecipeOut(BaseModel):
@@ -116,6 +118,8 @@ class RecipeOut(BaseModel):
     steps: list[str]
     ingredients: list[RecipeIngredientOut]
     missing: list[str]
+    # Apart from the others, because they don't change the match.
+    missing_seasonings: list[str]
     needed: int
     percent: int
     mine: bool

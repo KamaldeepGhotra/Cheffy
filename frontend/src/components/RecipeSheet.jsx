@@ -36,6 +36,28 @@ function Ingredients({ title, items }) {
   )
 }
 
+const MARKS = { have: ['✓', 'You have'], missing: ['✗', 'Missing'] }
+
+function Seasoning({ items }) {
+  if (items.length === 0) return null
+  return (
+    <>
+      <h4>Seasoning</h4>
+      <ul>
+        {items.map(({ raw_text: text, status, swap }, index) => (
+          <li key={index} className="row">
+            <span>
+              {MARKS[status] && <span role="img" aria-label={MARKS[status][1]}>{MARKS[status][0]} </span>}
+              {text}
+              {swap && <span className="related">use {swap} instead</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
 function Source({ recipe }) {
   if (!recipe.source_url) return null
   return (
@@ -50,7 +72,7 @@ function Source({ recipe }) {
 
 function Details({ recipe }) {
   const nutrition = nutritionText(recipe)
-  const withStatus = (status) => recipe.ingredients.filter((item) => item.status === status)
+  const withStatus = (status) => recipe.ingredients.filter((item) => !item.seasoning && item.status === status)
   return (
     <>
       <p className="recipe-meta">{cardMeta(recipe)}</p>
@@ -59,6 +81,7 @@ function Details({ recipe }) {
       <p className="muted">{matchText(recipe)}</p>
       <Ingredients title="Missing" items={withStatus('missing')} />
       <Ingredients title="You have" items={withStatus('have')} />
+      <Seasoning items={recipe.ingredients.filter((item) => item.seasoning)} />
       <Ingredients title="Basics" items={withStatus('basic')} />
       <h4>How to make it</h4>
       <ol className="recipe-steps">
@@ -124,6 +147,7 @@ function Actions({ recipe, onCooked }) {
   const [cooked, setCooked] = useState(null)
   const [planned, setPlanned] = useState(null)
   const [listed, setListed] = useState(false)
+  const toBuy = recipe.missing.length + recipe.missing_seasonings.length
 
   async function act(change) {
     setError(null)
@@ -177,9 +201,9 @@ function Actions({ recipe, onCooked }) {
         <>
           <div className="action-row">
             <button type="button" className="btn btn-primary" onClick={cook} disabled={busy}>Cook this</button>
-            {recipe.missing.length > 0 && (
+            {toBuy > 0 && (
               <button type="button" className="btn btn-secondary" onClick={shop} disabled={busy || listed}>
-                {listed ? 'On your list ✓' : `Add ${recipe.missing.length} to shopping`}
+                {listed ? 'On your list ✓' : `Add ${toBuy} to shopping`}
               </button>
             )}
           </div>

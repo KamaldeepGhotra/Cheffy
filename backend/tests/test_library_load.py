@@ -4,7 +4,8 @@ from datetime import date
 
 import pytest
 
-from app.library.load import DEFAULT, load_library
+from app.library.load import DEFAULT, REWRITES, apply_rewrite, load_library, read_rewrites
+from app.units import normalize_unit
 from app.models import Ingredient, MealPlanEntry, Recipe, RecipeIngredient
 
 
@@ -19,10 +20,12 @@ def record(key, name="Soup", ingredients=(("2 onions", "onion", 2, "each"), ("sa
 
 @pytest.fixture()
 def load(db_session, tmp_path):
-    def run(records):
+    def run(records, rewrites=None):
         path = tmp_path / "library.json.gz"
         path.write_bytes(gzip.compress(json.dumps(records).encode()))
-        return load_library(db_session, path)
+        ours = tmp_path / "rewrites.txt"
+        ours.write_text(rewrites or "")
+        return load_library(db_session, path, ours)
     return run
 
 
@@ -84,3 +87,43 @@ def test_shipped_file_is_complete():
         assert not (r["servings_estimated"] and r["nutrition"])
         assert all(raw and name and (quantity is None) == (unit is None) and (quantity is None or quantity > 0)
                    for raw, name, quantity, unit in r["ingredients"]), r["key"]
+
+
+REWRITE = """
+@a | 45 | Onion soup.
+!2 onions => 3 onions | 3 | each
+!salt => -
+!+1 tsp dried thyme | 1 | tsp | dried thyme
+Chop the onions.
+Simmer with the thyme for 30 minutes.
+"""
+
+
+def test_rewrite_replaces_steps_and_adds_seasoning(load, db_session):
+    load([record("a"), record("b")], REWRITE)
+    recipe, other = db_session.query(Recipe).order_by(Recipe.library_key)
+    assert (recipe.minutes, recipe.instructions) == (45, "Chop the onions.\nSimmer with the thyme for 30 minutes.")
+    assert [(ri.raw_text, ri.ingredient.name, ri.quantity, ri.unit) for ri in recipe.ingredients] == [
+        ("3 onions", "onion", 3, "each"), ("1 tsp dried thyme", "dried thyme", 1, "tsp")]
+    assert recipe.calories is None  # worked out from the old amounts
+    assert (other.minutes, other.instructions, other.calories) == (30, "Chop.\nBoil.", 100)
+
+
+def test_rewrite_of_a_line_that_is_not_there_fails(load):
+    with pytest.raises(ValueError, match="2 leeks"):
+        load([record("a")], "@a | 45 | Soup.\n!2 leeks => -\nBoil.")
+
+
+def test_shipped_rewrites_fit_the_library():
+    records = {r["key"]: r for r in json.loads(gzip.decompress(DEFAULT.read_bytes()))}
+    for key, rewrite in read_rewrites(REWRITES.read_text(encoding="utf-8")).items():
+        recipe = apply_rewrite(records[key], rewrite)
+        assert recipe["steps"] and recipe["ingredients"] and recipe["minutes"] > 0, key
+        for raw, name, quantity, unit in rewrite["added"]:
+            assert normalize_unit(unit) == unit, (key, raw)
+
+
+def test_a_teaspoon_of_a_herb_is_dried(load, db_session):
+    load([record("a", ingredients=[
+        ("1 tsp oregano", "oregano", 1, "tsp"), ("1 tsp fresh thyme", "thyme", 1, "tsp"), ("1 cup basil", "basil", 1, "cup")])])
+    assert [ri.ingredient.name for ri in db_session.query(Recipe).one().ingredients] == ["dried oregano", "thyme", "basil"]

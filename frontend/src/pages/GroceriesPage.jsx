@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { addInventoryItem, deleteInventoryItem, getBasics, listInventory, updateInventoryItem } from '../api.js'
+import { addInventoryItem, deleteInventoryItem, getBasics, getSeasonings, listInventory, updateInventoryItem } from '../api.js'
 import AddBox from '../components/AddBox.jsx'
 import AmountEditor from '../components/AmountEditor.jsx'
 import BasicsSheet from '../components/BasicsSheet.jsx'
-import { AISLES, basicsText, groceryLabel } from '../groceries.js'
+import { AISLES, basicsText, groceryLabel, seasoningsText } from '../groceries.js'
 import { amountText } from '../units.js'
 import './groceries.css'
 
@@ -48,7 +48,8 @@ export default function GroceriesPage({ onOpenTab }) {
   const [loadError, setLoadError] = useState(null)
   const [error, setError] = useState(null)
   const [basics, setBasics] = useState(null)
-  const [basicsOpen, setBasicsOpen] = useState(false)
+  const [seasonings, setSeasonings] = useState(null)
+  const [open, setOpen] = useState(null) // 'basics' or 'seasonings'
   // Whether the kitchen was empty on arrival. Decides the order once, so nothing moves while tapping.
   const [isNew, setIsNew] = useState(false)
   const [pending, setPending] = useState(() => new Set())
@@ -80,6 +81,7 @@ export default function GroceriesPage({ onOpenTab }) {
     load()
     // Only a line of help, so the page does without it if this fails.
     getBasics().then(setBasics).catch(() => {})
+    getSeasonings().then(setSeasonings).catch(() => {})
   }, [])
 
   async function addOne({ name, quantity, unit }) {
@@ -161,7 +163,7 @@ export default function GroceriesPage({ onOpenTab }) {
     }
   }
 
-  const closeBasics = useCallback(() => setBasicsOpen(false), [])
+  const close = useCallback(() => setOpen(null), [])
 
   const list = items?.length > 0 && (
     <section key="list">
@@ -222,7 +224,13 @@ export default function GroceriesPage({ onOpenTab }) {
       {items && basics && (
         <p className="muted basics-line">
           {basicsText(basics)}{' '}
-          <button type="button" className="amount" onClick={() => setBasicsOpen(true)}>Change</button>
+          <button type="button" className="amount" onClick={() => setOpen('basics')}>Change</button>
+        </p>
+      )}
+      {items && seasonings && (
+        <p className="muted basics-line">
+          {seasoningsText(seasonings)}{' '}
+          <button type="button" className="amount" onClick={() => setOpen('seasonings')}>{seasonings[0].on ? 'Choose' : 'Change'}</button>
         </p>
       )}
       {isNew ? [aisles, list] : [list, aisles]}
@@ -231,7 +239,8 @@ export default function GroceriesPage({ onOpenTab }) {
           <button type="button" className="btn btn-primary" onClick={() => onOpenTab('recipes')}>{added.size} added. See recipes</button>
         </div>
       )}
-      {basicsOpen && <BasicsSheet basics={basics} onChange={setBasics} onClose={closeBasics} />}
+      {open === 'basics' && <BasicsSheet items={basics} onChange={setBasics} onClose={close} />}
+      {open === 'seasonings' && <BasicsSheet seasonings items={seasonings} onChange={setSeasonings} onClose={close} />}
     </div>
   )
 }

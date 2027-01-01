@@ -122,6 +122,15 @@ export async function changeBasic(name, on) {
   return request('/basics', { method: 'PATCH', body: { name, on } })
 }
 
+// What is in the spice rack, the same way. The first one is "all of them".
+export async function getSeasonings() {
+  return request('/seasonings')
+}
+
+export async function changeSeasoning(name, on) {
+  return request('/seasonings', { method: 'PATCH', body: { name, on } })
+}
+
 export async function getMealPlan(weekStart) {
   const params = new URLSearchParams({ week_start: weekStart })
   return request(`/meal-plan?${params}`)

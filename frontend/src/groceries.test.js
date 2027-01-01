@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { basicsText, groceryLabel, withSuggestion } from './groceries.js'
+import { ALL_SEASONINGS, basicsText, groceryLabel, seasoningsText, withSuggestion } from './groceries.js'
 
 const on = (...names) => names.map((name) => ({ name, on: true }))
 
@@ -26,5 +26,14 @@ describe('withSuggestion', () => {
   it('replaces only the name being typed and keeps its amount', () => {
     const typed = [{ name: 'rice', quantity: null }, { name: 'chicken br', quantity: 1, unit: 'lb' }]
     expect(withSuggestion(typed, 'chicken breast')).toEqual([typed[0], { name: 'chicken breast', quantity: 1, unit: 'lb' }])
+  })
+})
+
+describe('seasoningsText', () => {
+  it('asks until someone picks, then counts', () => {
+    const rack = (all, ...names) => [{ name: ALL_SEASONINGS, on: all }, ...on(...names), { name: 'mace', on: false }]
+    expect(seasoningsText(rack(true))).toMatch(/^Tell us/)
+    expect(seasoningsText(rack(false, 'cumin'))).toBe('You have 1 seasoning.')
+    expect(seasoningsText(rack(false, 'cumin', 'paprika'))).toBe('You have 2 seasonings.')
   })
 })
